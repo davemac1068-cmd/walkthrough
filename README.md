@@ -6,6 +6,11 @@
 
 **Live site:** https://walkthrough-powered-by-mind-palace.netlify.app (Netlify, Dave's account, project `walkthrough-powered-by-mind-palace`, Public). Installed on the iPad from Safari > Share > Add to Home Screen.
 
+## Repository layout (davemac1068-cmd/walkthrough)
+- `site/` — what Netlify serves (built by `src/build_walkthrough.py`).
+- `src/` — `walkthrough_src.html`, `sw.js`, `manifest.webmanifest`, `build_walkthrough.py`.
+- `netlify.toml` — publish = site; no-cache headers on index.html and sw.js so iPads pick up new versions.
+
 ## Files in this project
 - `Walkthrough app/walkthrough_src.html` — the app source. The logo is the placeholder `__LOGO__`. `APP_VERSION` is near the end of the script.
 - `Walkthrough app/sw.js` — offline cache. The build sets its VERSION to match APP_VERSION.
@@ -17,9 +22,7 @@
 2. `python3 build_walkthrough.py <src_dir> <viewer.html> <out_dir>`
 3. Test headless (Chrome with fake camera/GPS): the app opens on the notepad; draw, take a photo, mark up, record, Mark, export; then go offline and reload.
 4. Save the changed sources back to `Walkthrough app/`.
-5. Deploy:
-   - **Now (manual):** in the Claude desktop app's built-in browser, open the Netlify project, click ＋ > "Upload a new version", and Dave picks the zip.
-   - **Planned:** a GitHub repo linked to Netlify, so pushing to the repo deploys automatically. Needs Dave to connect GitHub in claude.ai settings.
+5. Deploy: commit and push to **GitHub `davemac1068-cmd/walkthrough`, branch `main`**. Netlify is linked to the repository and publishes the `site/` folder automatically within about a minute (`netlify.toml`, no build step). Put the build output in `site/` and the sources in `src/`. Claude's GitHub link and the Claude GitHub App are on Dave's davemac1068-cmd account.
 6. iPad: open the app once with signal, close it, then open it again to get the new version.
 
 ## Version history
