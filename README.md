@@ -31,6 +31,7 @@
 - 1.0–1.5: split screen → desk mode → full-screen sheet, logo, pinch zoom, rotation, two thin strips.
 - 1.6: offline install (service worker, manifest, gear icon); Netlify hosting.
 - 1.7: renamed "Walkthrough · powered by Mind Palace".
+- 2.3: page-icon button opens a menu of every sheet (tap to jump; ＋ New notes sheet; Delete this sheet); double-tap a photo to move it (drag) or resize it (corner handle), so notes can go beside or on it; swipe between sheets (two-finger swipe, or one finger with Pencil only on); every sheet keeps sheet 1's look.
 - 2.2: tap a numbered photo pin (or its label) on the walk map to open that photo's sheet; a drag still draws. Keep the walk map format as is (semi-transparent panel, north arrow, scale bar, pins with facing wedges): Dave likes it.
 - 2.1: isometric engineering grid (vertical + ±30° lines, equilateral triangles, centred and symmetrical), off-white sheet with grey-teal lines, like the McNewell iso pad.
 - 2.0: renamed Site Walk; Site Walk · powered by Mind Palace badge top right with the sheet tag, Midwest Process logo row bottom left; the camera shutter is the mark (time, GPS and compass facing stamped on the photo sheet, numbered pin with a facing wedge on the map, photo line in the transcript) and goes straight to the new photo sheet; Mark button removed; Map button on the capture strip; mic = live transcript panel (tap a line to flag it for follow-up; flags go in the briefing); photos live only in the sheets PDF (no separate photo files).

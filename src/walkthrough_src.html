@@ -56,6 +56,13 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 #pop .sw{width:36px;height:36px;min-width:36px;min-height:36px;border-radius:50%;padding:0;border:3px solid transparent}
 #pop .sw.on{border-color:#fff}
 #pop button{min-height:38px;font-size:14px}
+#pop.sheets{max-height:76vh;overflow-y:auto;grid-template-columns:1fr!important;width:260px}
+#pop .sh{display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px}
+#pop .sh b{display:inline-block;min-width:44px;padding:3px 6px;border-radius:6px;background:#3e5a37;color:#fff;font-size:12px;text-align:center}
+#pop .sh.pp b{background:#1f4fbf}#pop .sh.mp b{background:#18803a}
+#pop .sh small{color:var(--mut);font-size:11px;margin-left:auto}
+#pop .sh.on{background:#2f6fd033;border-color:var(--blue)}
+#pop hr{border:0;border-top:1px solid #3d4b55;margin:2px 0;width:100%}
 /* small camera preview, only while the camera is on */
 #pv{position:fixed;z-index:6;width:208px;height:117px;background:#000;border:1px solid #4a5963;border-radius:10px;overflow:hidden;box-shadow:0 8px 20px #0008}
 #cam{width:100%;height:100%;object-fit:cover;display:block}
@@ -136,7 +143,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <hr>
   <button id="bZoom" aria-label="Zoom"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M8 10h4M10 8v4"/></svg></button>
   <button id="bPrev" aria-label="Previous sheet"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <button id="bPages" aria-label="Sheets"><b id="pgNum" style="font-size:12px">1</b><br><span id="pgOf">/1</span></button>
+  <button id="bPages" aria-label="All sheets" style="height:44px"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><b id="pgNum" style="font-size:10px;display:block">1</b><span id="pgOf" style="font-size:9px;display:block">1/1</span></button>
   <button id="bNext" aria-label="Next sheet"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button id="bNotes" aria-label="Typed notes"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M8 14h8"/></svg></button>
   <button id="bSide" aria-label="Swap strips left and right"><svg class="i" viewBox="0 0 24 24"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg></button>
@@ -354,15 +361,27 @@ function drawFrame(x,P){
   x.restore();
 }
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function photoRect(P,ph){
+  const iw=ph.w||4,ih=ph.h||3;
+  if(P.place){const w=P.place.w;return{x:P.place.x,y:P.place.y,w,h:w*ih/iw}}
+  const L=60,T=72,R=60,B=46,aw=PW-L-R,ah=PH-T-B,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc;return{x:L+(aw-w)/2,y:T+(ah-h)/2,w,h}}
 function drawPhoto(x,P){
   const ph=photoOf(P);if(!ph)return;const im=photoImg(ph,true);
-  const L=60,T=72,R=60,B=46,aw=PW-L-R,ah=PH-T-B;
-  const iw=ph.w||4,ih=ph.h||3,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc,x0=L+(aw-w)/2,y0=T+(ah-h)/2;
+  const {x:x0,y:y0,w,h}=photoRect(P,ph);
   x.save();x.shadowColor='#0004';x.shadowBlur=10;x.fillStyle='#fff';x.fillRect(x0-6,y0-6,w+12,h+12);x.restore();
   if(im)x.drawImage(im,x0,y0,w,h);else{x.fillStyle='#d9e3d4';x.fillRect(x0,y0,w,h);x.fillStyle='#5b7a52';x.font='16px -apple-system,system-ui,sans-serif';x.fillText('Loading photo…',x0+16,y0+28)}
   const info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}${ph.head!=null?`  ·  facing ${card(ph.head)} (${ph.head}°)`:''}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:'  ·  no GPS fix'}`;
   x.font='12px -apple-system,system-ui,sans-serif';const tw=x.measureText(info).width;x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22);x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
 }
+/* ---------- adjust a photo on its sheet: double-tap it, drag to move, drag the corner to resize ---------- */
+let adj=null,lastTap=null;
+function adjDraw(){clr(live,lx);if(!adj)return;const P=S.pages[pg],ph=photoOf(P);if(!ph)return;const r=photoRect(P,ph);
+  lx.save();lx.setLineDash([8,6]);lx.strokeStyle='#1f4fbf';lx.lineWidth=2;lx.strokeRect(r.x-8,r.y-8,r.w+16,r.h+16);lx.setLineDash([]);
+  lx.fillStyle='#1f4fbf';lx.beginPath();lx.arc(r.x+r.w+8,r.y+r.h+8,11,0,7);lx.fill();lx.strokeStyle='#fff';lx.lineWidth=2;lx.beginPath();lx.moveTo(r.x+r.w+3,r.y+r.h+13);lx.lineTo(r.x+r.w+13,r.y+r.h+3);lx.moveTo(r.x+r.w+8,r.y+r.h+13);lx.lineTo(r.x+r.w+13,r.y+r.h+8);lx.stroke();
+  lx.font='600 13px -apple-system,system-ui,sans-serif';const t='Drag to move · corner to resize · double-tap or tap outside when done';const tw=lx.measureText(t).width;
+  lx.fillStyle='#1b2228e0';lx.fillRect(r.x,Math.max(4,r.y-36),tw+16,22);lx.fillStyle='#fff';lx.fillText(t,r.x+8,Math.max(4,r.y-36)+15);lx.restore()}
+function adjStart(){const P=S.pages[pg],ph=photoOf(P);if(!ph)return;const r=photoRect(P,ph);P.place={x:r.x,y:r.y,w:r.w};adj={};adjDraw()}
+function adjEnd(){adj=null;clr(live,lx);save()}
 let MAPHITS=[];   // photo pins on the map sheet, for tap-to-open
 function drawMap(x){
   const live=x===gx;if(live)MAPHITS=[];
@@ -433,6 +452,8 @@ function movePinch(){const m=mid();let s=m.d/Math.max(1,pinch.m0.d);s=Math.min(4
   pageEl.style.transform=`translate(${m.x-pinch.m0.x}px,${m.y-pinch.m0.y}px) scale(${s})`}
 function endPinch(){
   const P=pinch;pinch=null;pageEl.style.transform='';if(!P.m)return;
+  const dx=P.m.x-P.m0.x,dy=P.m.y-P.m0.y;
+  if(P.z0<=1.01&&P.s>.85&&P.s<1.18&&Math.abs(dx)>90&&Math.abs(dx)>2*Math.abs(dy)){goPage(pg+(dx<0?1:-1));return}
   zoom=Math.min(4,Math.max(1,P.z0*P.s));sizePage();
   const sc=$('padScroll'),r=pageEl.getBoundingClientRect();
   sc.scrollLeft+=r.left+P.fx*r.width-P.m.x;sc.scrollTop+=r.top+P.fy*r.height-P.m.y;
@@ -440,6 +461,11 @@ function endPinch(){
 }
 live.addEventListener('pointerdown',e=>{
   if(!S)return;closePop();e.preventDefault();
+  if(adj){const P=S.pages[pg],ph=photoOf(P),r=photoRect(P,ph),q=pt(e);
+    if(Math.hypot(q[0]-(r.x+r.w+8),q[1]-(r.y+r.h+8))<26){adj={mode:'size',q0:q,r0:{...P.place},id:e.pointerId};cap(e);return}
+    if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){const now=Date.now();if(adj.lastDown&&now-adj.lastDown<350){adjEnd();return}
+      adj={mode:'move',q0:q,r0:{...P.place},id:e.pointerId,lastDown:now};cap(e);return}
+    adjEnd();return}
   if(e.pointerType==='touch'){
     if(cur&&cur.pen)return;                       // palm while the Pencil is drawing
     touches.set(e.pointerId,{x:e.clientX,y:e.clientY});cap(e);
@@ -451,6 +477,10 @@ live.addEventListener('pointerdown',e=>{
   cur={tool,color,w:penW,pts:[pt(e).map(v=>+v.toFixed(1))],id:e.pointerId,pen:e.pointerType==='pen'};
 });
 live.addEventListener('pointermove',e=>{
+  if(adj&&adj.id===e.pointerId){const P=S.pages[pg],ph=photoOf(P),q=pt(e),dx=q[0]-adj.q0[0],dy=q[1]-adj.q0[1],ar=(ph.h||3)/(ph.w||4);
+    if(adj.mode==='move'){P.place.x=Math.min(PW-40,Math.max(40-P.place.w,adj.r0.x+dx));P.place.y=Math.min(PH-40,Math.max(-P.place.w*ar+40,adj.r0.y+dy))}
+    else{P.place.w=Math.max(120,Math.min(PW*1.5,adj.r0.w+Math.max(dx,dy/ar)))}
+    drawGrid(gx);adjDraw();return}
   if(touches.has(e.pointerId)){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&touches.size>=2){movePinch();return}
     if(pan){const sc=$('padScroll');sc.scrollLeft=pan.sl-(e.clientX-pan.x);sc.scrollTop=pan.st-(e.clientY-pan.y);return}}
@@ -461,8 +491,19 @@ live.addEventListener('pointermove',e=>{
   else{clr(live,lx);strokeOn(lx,cur)}
 });
 const endStroke=e=>{
-  if(touches.has(e.pointerId)){touches.delete(e.pointerId);if(pinch&&touches.size<2)endPinch();if(!touches.size)pan=null}
+  if(adj&&adj.id===e.pointerId){adj={lastDown:adj.lastDown};adjDraw();save();return}
+  if(touches.has(e.pointerId)){touches.delete(e.pointerId);
+    if(pan&&!touches.size&&zoom<=1.01){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(Math.abs(dx)>90&&Math.abs(dx)>2*Math.abs(dy)){pan=null;goPage(pg+(dx<0?1:-1));return}}
+    if(pan&&!touches.size&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<8){const P=S.pages[pg],ph=photoOf(P),q=pt(e),now=Date.now();pan=null;
+      if(ph){const r=photoRect(P,ph);if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){if(lastTap&&!lastTap.s&&now-lastTap.t<400&&lastTap.pg===pg){lastTap=null;adjStart()}else lastTap={t:now,x:q[0],y:q[1],s:null,pg}}}return}
+    if(pinch&&touches.size<2)endPinch();if(!touches.size)pan=null}
   if(!cur||e.pointerId!==cur.id)return;const s=cur;cur=null;delete s.id;delete s.pen;clr(live,lx);
+  // double-tap on a photo = adjust it (the two taps are not kept as dots)
+  {const P=S.pages[pg],ph=photoOf(P),a=s.pts[0],b=s.pts[s.pts.length-1];
+   if(ph&&s.tool!=='er'&&s.pts.length<8&&Math.hypot(b[0]-a[0],b[1]-a[1])<6){const r=photoRect(P,ph),now=Date.now();
+     if(a[0]>r.x&&a[0]<r.x+r.w&&a[1]>r.y&&a[1]<r.y+r.h){
+       if(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-a[0],lastTap.y-a[1])<40&&lastTap.pg===pg){const i=P.strokes.indexOf(lastTap.s);if(i>=0)P.strokes.splice(i,1);lastTap=null;redrawInk();adjStart();return}
+       lastTap={t:now,x:a[0],y:a[1],s,pg}}}}
   if(kindOf(S.pages[pg])==='map'&&MAPHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
     if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=MAPHITS.find(m=>Math.hypot(m.x-a[0],m.y-a[1])<24||(a[0]>m.x+10&&a[0]<m.x+60&&Math.abs(a[1]-(m.y-8))<12));
       if(h){if(s.tool==='er')redrawInk();const i=S.pages.findIndex(q=>q.photo===h.id);if(i>=0){goPage(i);const ph=S.photos.find(f=>f.id===h.id);toast(`Photo P${pad2(ph.n)}`,900)}return}}}if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save()};
@@ -475,25 +516,29 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{closePop();se
 $('bUndo').onclick=()=>{closePop();if(!S)return;S.pages[pg].strokes.pop();redrawInk();save()};
 $('bPencil').onclick=()=>{closePop();pencilOnly=!pencilOnly;$('bPencil').classList.toggle('on',pencilOnly);toast(pencilOnly?'Pencil only: one finger moves the sheet, two fingers zoom':'Finger and Pencil both draw · two fingers zoom')};
 let popFor=null;
-function openPop(btn,html,cols,bind){
+function openPop(btn,html,cols,bind,cls){
   const p=$('pop');if(popFor===btn){closePop();return}popFor=btn;
-  p.innerHTML=html;p.style.gridTemplateColumns=`repeat(${cols},auto)`;p.classList.remove('hide');
+  p.className=cls||'';p.innerHTML=html;p.style.gridTemplateColumns=`repeat(${cols},auto)`;p.classList.remove('hide');
   const st=btn.closest('.strip'),r=btn.getBoundingClientRect(),sr=st.getBoundingClientRect(),right=sr.left>innerWidth/2;
   const pw=p.offsetWidth,ph=p.offsetHeight;
   p.style.left=(right?sr.left-pw-8:sr.right+8)+'px';p.style.top=Math.max(8,Math.min(innerHeight-ph-8,r.top+r.height/2-ph/2))+'px';
   bind(p);
 }
-function closePop(){$('pop').classList.add('hide');popFor=null}
+function closePop(){$('pop').className='hide';popFor=null}
 $('bColor').onclick=()=>openPop($('bColor'),COLORS.map(c=>`<button class="sw${c===color?' on':''}" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join(''),3,p=>p.onclick=e=>{const b=e.target.closest('.sw');if(!b)return;color=b.dataset.c;$('colDot').style.background=color;if(tool!=='pen'&&tool!=='hi')setTool('pen');closePop()});
 $('bWidth').onclick=()=>openPop($('bWidth'),WIDTHS.map(([w,n,h])=>`<button data-w="${w}" class="${w===penW?'on':''}" style="min-width:110px;display:flex;gap:10px;align-items:center"><span class="wl" style="height:${h}px;margin:0"></span>${n}</button>`).join(''),1,p=>p.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;penW=+b.dataset.w;$('wDot').style.height=WIDTHS.find(x=>x[0]===penW)[2]+'px';closePop()});
 $('bZoom').onclick=()=>openPop($('bZoom'),`<button data-z="out" style="font-size:22px">−</button><button data-z="fit">${zoom===1?'Fit':Math.round(zoom*100)+'%'}</button><button data-z="in" style="font-size:22px">＋</button>`,3,p=>p.onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;setZoom(z==='in'?zoom*1.4:z==='out'?zoom/1.4:1);p.querySelector('[data-z=fit]').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%'});
-const goPage=i=>{if(!S)return;pg=Math.max(0,Math.min(S.pages.length-1,i));closePop();showPage()};
+const goPage=i=>{if(!S)return;if(adj)adjEnd();const n=Math.max(0,Math.min(S.pages.length-1,i));if(n===pg&&i!==pg){toast(i<0?'First sheet':'Last sheet',700);return}pg=n;closePop();showPage()};
 $('bPrev').onclick=()=>goPage(pg-1);$('bNext').onclick=()=>goPage(pg+1);
-$('bPages').onclick=()=>{const k=kindOf(S.pages[pg]);const nPh=S.pages.filter(p=>kindOf(p)==='photo').length;
-  openPop($('bPages'),`<button data-p="new" class="on">＋ New notes sheet</button><button data-p="photo"${nPh?'':' disabled'}>Next photo ▶</button><button data-p="map">Walk map</button><button data-p="first">First sheet</button>${k==='map'?'':'<button data-p="del" style="color:#ff8a80">Delete this sheet</button>'}`,1,p=>p.onclick=async e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;closePop();
-    if(a==='new')newPage();else if(a==='map')goPage(S.pages.findIndex(q=>kindOf(q)==='map'));else if(a==='first')goPage(0);
-    else if(a==='photo'){const L=S.pages.map((q,i)=>[q,i]).filter(([q])=>kindOf(q)==='photo').map(([,i])=>i);goPage(L.find(i=>i>pg)??L[0])}
-    else if(a==='del')delSheet()})};
+$('bPages').onclick=()=>{
+  const items=S.pages.map((p,i)=>{const k=kindOf(p),ph=photoOf(p);
+    const tag=k==='photo'&&ph?'P'+pad2(ph.n):k==='map'?'MAP':'S'+pad2(i+1);
+    const what=k==='photo'&&ph?`Photo${ph.head!=null?' · '+card(ph.head):''}`:k==='map'?'Walk map':(p.text?esc(p.text.slice(0,22)):'Notes');
+    return `<button class="sh${k==='photo'?' pp':k==='map'?' mp':''}${i===pg?' on':''}" data-go="${i}"><b>${tag}</b>${what}<small>${i+1}${p.strokes.length?' ✎':''}</small></button>`}).join('');
+  openPop($('bPages'),items+`<hr><button data-p="new" class="on">＋ New notes sheet</button>${kindOf(S.pages[pg])==='map'?'':`<button data-p="del" style="color:#ff8a80">Delete this sheet (${pg+1})</button>`}`,1,p=>{
+    const on=p.querySelector('.sh.on');if(on)on.scrollIntoView({block:'center'});
+    p.onclick=async e=>{const g=e.target.closest('[data-go]');if(g){goPage(+g.dataset.go);return}
+      const b=e.target.closest('[data-p]');if(!b)return;closePop();if(b.dataset.p==='new')newPage();else if(b.dataset.p==='del')delSheet()}},'sheets')};
 async function delSheet(){const P=S.pages[pg],ph=photoOf(P);
   if(S.pages.filter(q=>kindOf(q)!=='map').length<=1&&!ph){toast('A walk keeps at least one notes sheet');return}
   if(!await sure(`Delete sheet ${pg+1}${ph?` (photo P${pad2(ph.n)})`:''}?`,ph?'The photo and everything drawn on it are removed from this iPad. This can’t be undone.':'Everything drawn on this sheet is removed. This can’t be undone.'))return;
@@ -513,7 +558,7 @@ $('bSide').onclick=()=>{closePop();setSide(!document.body.classList.contains('sw
 setSide(pref('side')==='r');
 const setZoom=z=>{const sc=$('padScroll');const cx=(sc.scrollLeft+sc.clientWidth/2)/Math.max(1,sc.scrollWidth),cy=(sc.scrollTop+sc.clientHeight/2)/Math.max(1,sc.scrollHeight);zoom=Math.min(4,Math.max(1,z));sizePage();sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2;sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2};
 const newPage=()=>{pg=insertSheet({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});showPage();save();toast(`Sheet ${pg+1}`,900)};
-function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':pg+1;$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
+function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':'S'+(pg+1);$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
 $('typed').oninput=()=>{S.pages[pg].text=$('typed').value;save()};
 async function sheetCanvas(p,scale=2){
   const ph=photoOf(p);if(ph)await waitImg(ph);
@@ -772,7 +817,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.2';
+const APP_VERSION='2.3';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
