@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Walkthrough">
-<title>Walkthrough · powered by Mind Palace</title>
+<meta name="apple-mobile-web-app-title" content="Site Walk">
+<title>Site Walk · powered by Mind Palace</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -61,9 +61,19 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 #cam{width:100%;height:100%;object-fit:cover;display:block}
 #camMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px;color:var(--mut);font-size:12px;line-height:1.3}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
-#cap{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(640px,80vw);background:#000b;color:#fff;border-radius:8px;padding:4px 10px;font-size:13px;max-height:3em;overflow:hidden}
-#cap:empty{display:none}
-#cap i{color:#b9c6cf}
+#tx{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(46px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 130px));background:#141a1fe8;border:1px solid #3d4b55;border-radius:12px;box-shadow:0 10px 28px #0008;display:flex;flex-direction:column;max-height:34vh}
+#tx.small{max-height:118px}
+#txHead{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;font-size:12px;color:var(--mut);border-bottom:1px solid #2c363e}
+#txHead b{color:#ff8a80;font-weight:700}
+#txHead .sp{flex:1}
+#txHead button{min-height:28px;min-width:30px;padding:0 8px;font-size:12px}
+#txBody{overflow-y:auto;padding:4px 8px 6px;font-size:15px;line-height:1.35;-webkit-user-select:text;user-select:text}
+.tl{padding:3px 6px;border-radius:6px;cursor:pointer}
+.tl small{color:var(--mut);font-size:11px;margin-right:6px;font-variant-numeric:tabular-nums}
+.tl.flag{background:#e07b1a33;box-shadow:inset 3px 0 #e07b1a}
+.tl.flag::after{content:'  ⚑ follow up';color:#ffb066;font-size:11px}
+.tl.ph{color:#9cc3ff}
+.tl i{color:#9aa8b2}
 /* drawer */
 #drawer{position:fixed;z-index:9;top:0;right:0;bottom:0;width:min(380px,92vw);background:var(--bar);border-left:1px solid var(--line);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top);box-shadow:-10px 0 30px #0007}
 .dHead{display:flex;align-items:center;gap:8px;padding:8px 10px}
@@ -136,14 +146,14 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <button id="bShot" aria-label="Take photo"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></button>
   <button id="bRec" aria-label="Record video and sound"><span class="recdot"></span></button>
   <span id="recT" class="hide"></span>
-  <button id="bTx" class="on" aria-label="Live transcript (mic)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+  <button id="bTx" aria-label="Live transcript on/off (mic)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
   <button id="bFlip" aria-label="Switch front/back camera"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5l2 2M20 12a8 8 0 01-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></button>
   <button id="bLib" aria-label="Add photos from library"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg></button>
   <input type="file" id="fLib" accept="image/*" multiple class="hide">
   <hr>
-  <button id="bMark" aria-label="Mark this moment"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg></button>
+  <button id="bMap" aria-label="Walk map"><svg class="i" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button id="bGps" aria-label="GPS"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0112 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg><span class="gdot" id="gDot"></span></button>
-  <button id="bDrawer" aria-label="Photos, transcript and marks"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span class="badge hide" id="phBadge"></span></button>
+  <button id="bDrawer" aria-label="Transcript history and GPS"><svg class="i" viewBox="0 0 24 24"><path d="M5 6h14M5 10h14M5 14h9M5 18h6"/></svg></button>
   <button id="bExport" aria-label="Export"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg></button>
   <button id="bHome" aria-label="Site walks"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </nav>
@@ -153,13 +163,12 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <div id="camMsg">Starting camera…</div>
   <div id="flash"></div>
 </div>
-<div id="cap"></div>
+<div id="tx" class="hide"><div id="txHead"><b>●</b><span id="txState">Listening</span><span class="sp"></span><span>tap a line to flag it</span><button id="bTxSize" aria-label="Bigger or smaller">⇕</button><button id="bTxX" aria-label="Hide (keeps listening)">–</button></div><div id="txBody"></div></div>
 
 <aside id="drawer" class="hide">
   <div class="dHead"><b id="dTitle">Site walk</b><button id="bLib2">＋ Library</button><button id="bDrawerX" aria-label="Close">✕</button></div>
-  <div class="tabBar"><button data-tab="photos" class="on">Photos</button><button data-tab="tx">Transcript</button><button data-tab="marks">Marks</button></div>
-  <div class="pane" id="pPhotos"><div id="photoGrid"></div></div>
-  <div class="pane hide" id="pTx"></div>
+  <div class="tabBar"><button data-tab="tx" class="on">Transcript</button><button data-tab="marks">Photos + GPS</button></div>
+  <div class="pane" id="pTx"></div>
   <div class="pane hide" id="pMarks"></div>
   <div id="gpsLine">GPS <b id="gpsTxt">—</b> · <span id="cntTxt"></span></div>
 </aside>
@@ -169,7 +178,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 <div class="modal hide" id="home">
   <div class="card">
     <div class="logoCard"><img id="homeLogo" alt="Midwest Process"></div>
-    <h1>Walkthrough</h1><p style="margin:-2px 0 14px">powered by Mind Palace</p>
+    <h1>Site Walk</h1><p style="margin:-2px 0 14px">powered by Mind Palace</p>
     <div style="display:flex;gap:8px"><button id="bStart" class="on" style="flex:1">＋ New walk</button><button id="bHomeX" style="flex:1">Back to notepad</button></div>
     <h2>Saved walks</h2>
     <div id="sessList"></div>
@@ -250,6 +259,20 @@ function startGps(){
 }
 function dist(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 
+/* ---------- compass (photo facing) ---------- */
+let head=null,compassAsked=false;
+const CARD=['N','NE','E','SE','S','SW','W','NW'];
+const card=d=>d==null?'':CARD[Math.round(((d%360)+360)%360/45)%8];
+function onOrient(e){let h=null;
+  if(typeof e.webkitCompassHeading==='number'&&!isNaN(e.webkitCompassHeading))h=e.webkitCompassHeading;
+  else if(e.absolute&&typeof e.alpha==='number')h=360-e.alpha;
+  if(h==null)return;
+  const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;   // rear camera faces where the top edge points, corrected for how the iPad is held
+  head=Math.round(((h+so)%360+360)%360)}
+async function startCompass(){if(compassAsked)return;compassAsked=true;
+  window.addEventListener('deviceorientationabsolute',onOrient,true);window.addEventListener('deviceorientation',onOrient,true);
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')toast('Compass blocked: photos will be stamped without a facing direction',3000)}}catch(e){}
+}
 /* ---------- the sheet ---------- */
 const PW=1000;let PH=647;
 const COLORS=['#111111','#1f4fbf','#d02a20','#18803a','#e07b1a','#7a4fd0'];
@@ -293,34 +316,51 @@ function drawGrid(x){
   x.restore();
   if(kindOf(P)==='photo')drawPhoto(x,P);
   if(kindOf(P)==='map')drawMap(x);
-  // title strip: logo upper left, walk name after it
-  const lh=28,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight);
-  x.fillStyle='#eef6ea';x.fillRect(10,8,lw+12,lh+8);
-  if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,16,12,lw,lh);
-  x.fillStyle='#3e5a37';x.font='600 14px -apple-system,system-ui,sans-serif';x.textBaseline='middle';
-  if(S){
-    {const t=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);const tw=x.measureText(t).width;x.fillStyle='#eef6ea';x.fillRect(lw+30,12,tw+12,lh);x.fillStyle='#3e5a37';x.fillText(t,lw+36,12+lh/2)}
-    // sheet number on every sheet (bottom left) + big tag top right
-    const n=pg+1,N=S.pages.length,ph=photoOf(P),k=kindOf(P);
-    const tag=k==='photo'&&ph?`P${pad2(ph.n)}`:k==='map'?'MAP':`S${pad2(n)}`;
-    x.font='13px -apple-system,system-ui,sans-serif';const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo '+tag:k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleString():''}`;const tw2=x.measureText(t2).width;
-    x.fillStyle='#eef6ea';x.fillRect(8,PH-26,tw2+14,20);x.fillStyle='#5b7a52';x.fillText(t2,15,PH-16);
-    x.font='800 22px -apple-system,system-ui,sans-serif';const tw3=x.measureText(tag).width;
-    x.fillStyle=k==='photo'?'#1f4fbf':k==='map'?'#18803a':'#3e5a37';x.fillRect(PW-tw3-34,10,tw3+24,34);x.fillStyle='#fff';x.textAlign='right';x.fillText(tag,PW-22,28);x.textAlign='left';
-  }
+  if(S)drawFrame(x,P);
   x.textBaseline='alphabetic';
 }
+function drawFrame(x,P){
+  const n=pg+1,N=S.pages.length,ph=photoOf(P),k=kindOf(P);
+  const tag=k==='photo'&&ph?`P${pad2(ph.n)}`:k==='map'?'MAP':`S${pad2(n)}`,tagCol=k==='photo'?'#1f4fbf':k==='map'?'#18803a':'#3e5a37';
+  x.save();x.textBaseline='middle';
+  // ---- bottom left: Midwest Process logo · walk · sheet ----
+  const lh=22,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=PH-30;
+  x.font='600 13px -apple-system,system-ui,sans-serif';const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
+  x.font='12px -apple-system,system-ui,sans-serif';const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo '+tag:k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
+  x.font='600 13px -apple-system,system-ui,sans-serif';const w1=x.measureText(t1).width;x.font='12px -apple-system,system-ui,sans-serif';const w2=x.measureText(t2).width;
+  x.fillStyle='#eef6eaee';x.fillRect(8,y-4,lw+w1+w2+70,lh+8);
+  if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,14,y,lw,lh);
+  x.fillStyle='#3e5a37';x.font='600 13px -apple-system,system-ui,sans-serif';x.fillText(t1,lw+28,y+lh/2);
+  x.fillStyle='#a9cc9b';x.fillRect(lw+38+w1,y+3,1.5,lh-6);
+  x.fillStyle='#5b7a52';x.font='12px -apple-system,system-ui,sans-serif';x.fillText(t2,lw+48+w1,y+lh/2);
+  // ---- top right: Site Walk · powered by Mind Palace badge, sheet tag built in ----
+  x.font='800 13px -apple-system,system-ui,sans-serif';const tw=Math.max(46,x.measureText(tag).width+20);
+  const bw=232+tw,bh=52,bx=PW-bw-12,by=10;
+  x.shadowColor='#0005';x.shadowBlur=8;x.shadowOffsetY=2;x.fillStyle='#1b2228';rr(x,bx,by,bw,bh,12);x.fill();x.shadowColor='transparent';
+  // icon: dotted footsteps winding to a map pin on a mini grid
+  const ix=bx+10,iy=by+8,is=36;x.save();rr(x,ix,iy,is,is,8);x.clip();x.fillStyle='#eef6ea';x.fillRect(ix,iy,is,is);
+  x.strokeStyle='#bcd8b0';x.lineWidth=.8;for(let i=-4;i<8;i++){x.beginPath();x.moveTo(ix+i*7,iy);x.lineTo(ix+i*7+is,iy+is);x.stroke();x.beginPath();x.moveTo(ix+i*7,iy);x.lineTo(ix+i*7-is,iy+is);x.stroke()}
+  x.fillStyle='#1f4fbf';[[5,31],[10,27],[13,22],[11,17],[15,13]].forEach(([a,b])=>{x.beginPath();x.ellipse(ix+a,iy+b,1.6,2.4,.5,0,7);x.fill()});
+  const px=ix+25,py=iy+15;x.fillStyle='#d93a2f';x.beginPath();x.arc(px,py-3,6.5,Math.PI*.85,Math.PI*.15);x.lineTo(px,py+10);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(px,py-3,2.4,0,7);x.fill();x.restore();
+  x.fillStyle='#fff';x.font='800 21px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',bx+56,by+21);
+  x.fillStyle='#8fb8ff';x.font='600 10.5px -apple-system,system-ui,sans-serif';x.fillText('powered by',bx+57,by+39);
+  x.fillStyle='#fff';x.font='700 11px -apple-system,system-ui,sans-serif';x.fillText('Mind Palace',bx+57+x.measureText('powered by ').width+3,by+39);
+  // sheet tag
+  x.fillStyle=tagCol;rr(x,bx+bw-tw-8,by+8,tw,bh-16,8);x.fill();x.fillStyle='#fff';x.font='800 15px -apple-system,system-ui,sans-serif';x.textAlign='center';x.fillText(tag,bx+bw-8-tw/2,by+bh/2+1);
+  x.restore();
+}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function drawPhoto(x,P){
   const ph=photoOf(P);if(!ph)return;const im=photoImg(ph,true);
-  const L=60,T=54,R=60,B=40,aw=PW-L-R,ah=PH-T-B;
+  const L=60,T=72,R=60,B=46,aw=PW-L-R,ah=PH-T-B;
   const iw=ph.w||4,ih=ph.h||3,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc,x0=L+(aw-w)/2,y0=T+(ah-h)/2;
   x.save();x.shadowColor='#0004';x.shadowBlur=10;x.fillStyle='#fff';x.fillRect(x0-6,y0-6,w+12,h+12);x.restore();
   if(im)x.drawImage(im,x0,y0,w,h);else{x.fillStyle='#d9e3d4';x.fillRect(x0,y0,w,h);x.fillStyle='#5b7a52';x.font='16px -apple-system,system-ui,sans-serif';x.fillText('Loading photo…',x0+16,y0+28)}
-  const info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:''}`;
+  const info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}${ph.head!=null?`  ·  facing ${card(ph.head)} (${ph.head}°)`:''}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:'  ·  no GPS fix'}`;
   x.font='12px -apple-system,system-ui,sans-serif';const tw=x.measureText(info).width;x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22);x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
 }
 function drawMap(x){
-  const L=70,T=60,R=70,B=50,aw=PW-L-R,ah=PH-T-B;
+  const L=70,T=76,R=70,B=50,aw=PW-L-R,ah=PH-T-B;
   const pts=S.track.map(p=>({lat:p.lat,lon:p.lon}));
   const pins=S.photos.filter(p=>p.gps),flags=S.marks.filter(m=>m.gps);
   const all=[...pts,...pins.map(p=>p.gps),...flags.map(m=>m.gps)];
@@ -339,16 +379,18 @@ function drawMap(x){
     x.font='600 12px -apple-system,system-ui,sans-serif';x.fillStyle='#18803a';x.fillText('Start',sa+10,sb+4);x.fillStyle='#d02a20';x.fillText(pts.length>1?'Last fix':'',ea-22,eb+24)}
   for(const m of flags){const [a,b]=M(m.gps);x.strokeStyle='#e07b1a';x.fillStyle='#e07b1a';x.lineWidth=2;x.beginPath();x.moveTo(a,b);x.lineTo(a,b-22);x.stroke();x.beginPath();x.moveTo(a,b-22);x.lineTo(a+14,b-17);x.lineTo(a,b-12);x.fill();
     x.font='12px -apple-system,system-ui,sans-serif';x.fillStyle='#7a3d08';x.fillText(m.label,a+16,b-14)}
-  for(const p of pins){const [a,b]=M(p.gps);x.fillStyle='#fff';x.strokeStyle='#1f4fbf';x.lineWidth=2.5;x.beginPath();x.arc(a,b,12,0,7);x.fill();x.stroke();
+  for(const p of pins){const [a,b]=M(p.gps);
+    if(p.head!=null){const r=(p.head-90)*Math.PI/180;x.save();x.translate(a,b);x.rotate(r);x.fillStyle='#1f4fbf55';x.beginPath();x.moveTo(0,0);x.arc(0,0,34,-.45,.45);x.closePath();x.fill();x.fillStyle='#1f4fbf';x.beginPath();x.moveTo(36,0);x.lineTo(26,-5);x.lineTo(26,5);x.fill();x.restore()}
+    x.fillStyle='#fff';x.strokeStyle='#1f4fbf';x.lineWidth=2.5;x.beginPath();x.arc(a,b,12,0,7);x.fill();x.stroke();
     x.fillStyle='#1f4fbf';x.font='800 12px -apple-system,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(p.n),a,b+.5);x.textAlign='left';x.textBaseline='alphabetic';
-    x.font='600 11px -apple-system,system-ui,sans-serif';x.fillText('P'+pad2(p.n),a+15,b-8)}
+    x.font='600 11px -apple-system,system-ui,sans-serif';x.fillText('P'+pad2(p.n)+(p.head!=null?' '+card(p.head):''),a+15,b-8)}
   // north arrow + scale bar
   const nx=L+aw-30,ny=T+30;x.fillStyle='#3e5a37';x.beginPath();x.moveTo(nx,ny-18);x.lineTo(nx+8,ny+6);x.lineTo(nx,ny);x.lineTo(nx-8,ny+6);x.fill();x.font='700 13px -apple-system,system-ui,sans-serif';x.textAlign='center';x.fillText('N',nx,ny+22);x.textAlign='left';
   const want=aw/5/sc,mag=10**Math.floor(Math.log10(want)),nice=[1,2,5,10].map(k=>k*mag).filter(v=>v<=want*1.5).pop()||mag,len=nice*sc;
   const bx=L+10,by=T+ah-14;x.strokeStyle='#3e5a37';x.lineWidth=2;x.beginPath();x.moveTo(bx,by-6);x.lineTo(bx,by);x.lineTo(bx+len,by);x.lineTo(bx+len,by-6);x.stroke();
   x.font='12px -apple-system,system-ui,sans-serif';x.fillText(`${nice>=1?nice:nice.toFixed(1)} m  (${Math.round(nice*3.281)} ft)`,bx+len+8,by);
   const acc=S.track.length?Math.round(S.track.reduce((a,p)=>a+(p.acc||0),0)/S.track.length):null;
-  x.fillStyle='#5b7a52';x.fillText(`${S.track.length} GPS points${acc!==null?` · typical accuracy ±${acc} m`:''} · ${pins.length} photo pins · ${flags.length} marks`,L,T+26);
+  x.fillStyle='#5b7a52';x.fillText(`${S.track.length} GPS points${acc!==null?` · typical accuracy ±${acc} m`:''} · ${pins.length} photo pin${pins.length===1?'':'s'}${flags.length?` · ${flags.length} marks`:''}`,L,T+26);
   x.restore();
 }
 LOGO.onload=()=>{if(S)drawGrid(gx)};
@@ -480,7 +522,7 @@ function placePv(){const pv=$('pv'),sr=$('cstrip').getBoundingClientRect();const
 const pvOn=()=>!$('pv').classList.contains('hide');
 async function showPv(on){$('pv').classList.toggle('hide',!on);$('bCam').classList.toggle('on',on);
   if(on){placePv();if(!stream)await camOn()}else if(!rec&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;$('camMsg').classList.remove('hide');$('camMsg').textContent='Starting camera…'}}
-$('bCam').onclick=()=>showPv(!pvOn());
+$('bCam').onclick=()=>{startCompass();showPv(!pvOn())};
 const OFFMSG='Camera, mic and GPS are off in this preview. They connect in the installed version.';
 async function camOn(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('camMsg').textContent=FRAMED?OFFMSG:'This browser can’t reach the camera here. Open the app from its https address in Safari.';return false}
@@ -506,37 +548,44 @@ $('bRec').onclick=async()=>{
   $('bRec').classList.add('rec');$('recT').classList.remove('hide');
   const tick=()=>$('recT').textContent=mmss((Date.now()-recT0)/1000);tick();recTimer=setInterval(tick,500);
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
-  if(txOn)startTx();
 };
 function stopRec(){
   if(!rec)return;try{rec.requestData()}catch(e){}rec.stop();rec=null;clearInterval(recTimer);
   $('bRec').classList.remove('rec');$('recT').classList.add('hide');
-  stopTx();try{wake&&wake.release()}catch(e){}wake=null;setTimeout(()=>{recObj=null;counts()},600);toast('Recording saved');
+  try{wake&&wake.release()}catch(e){}wake=null;setTimeout(()=>{recObj=null;counts()},600);toast('Recording saved');
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)stopRec()});
 
 /* ---------- live transcript ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let txOn=!!SR,sr=null,txWant=false;
+let txOn=false,sr=null,txWant=false,interim='',txBig=false;
 if(!SR){$('bTx').classList.remove('on');$('bTx').disabled=true;$('bTx').title='Speech recognition not available in this browser'}
-$('bTx').onclick=()=>{txOn=!txOn;$('bTx').classList.toggle('on',txOn);if(rec){txOn?startTx():stopTx()}};
+$('bTx').onclick=()=>{if(!SR){toast(FRAMED?'Live transcript is off in this preview.':'Speech recognition isn’t available in this browser.');return}txOn=!txOn;$('bTx').classList.toggle('on',txOn);txOn?startTx():stopTx()};
+$('bTxX').onclick=()=>$('tx').classList.add('hide');
+$('bTxSize').onclick=()=>{txBig=!txBig;$('tx').classList.toggle('small',!txBig)};
+$('txBody').onclick=e=>{const l=e.target.closest('.tl');if(!l||!S)return;const x=S.transcript[+l.dataset.i];if(!x)return;x.flag=!x.flag;save();renderLive();if(curTab==='tx')renderTx();toast(x.flag?'Flagged for follow-up':'Flag removed',900)};
+function renderLive(){if(!S)return;const b=$('txBody');const atEnd=b.scrollTop+b.clientHeight>=b.scrollHeight-30;
+  const from=Math.max(0,S.transcript.length-60);
+  b.innerHTML=S.transcript.slice(from).map((x,j)=>`<div class="tl${x.flag?' flag':''}${x.kind==='photo'?' ph':''}" data-i="${from+j}"><small>${clock(x.t)}</small>${esc(x.text)}</div>`).join('')+(interim?`<div class="tl"><i>${esc(interim)}</i></div>`:'')+(!S.transcript.length&&!interim?'<div class="tl"><i>Listening… speak normally. Photos you take show up here too.</i></div>':'');
+  if(atEnd)b.scrollTop=b.scrollHeight}
 function startTx(){
-  if(!SR||sr)return;txWant=true;
+  if(!SR||sr)return;txWant=true;$('tx').classList.remove('hide');$('tx').classList.toggle('small',!txBig);$('txState').textContent='Listening';renderLive();
   sr=new SR();sr.continuous=true;sr.interimResults=true;sr.lang=navigator.language||'en-US';
-  sr.onresult=e=>{let interim='';
+  sr.onresult=e=>{interim='';
     for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
-      if(r.isFinal){const text=r[0].transcript.trim();if(text){const o=recObj||S.recordings[S.recordings.length-1];S.transcript.push({t:Date.now(),rec:o?o.n:null,rel:o?Math.round((Date.now()-o.start)/1000):null,text,gps:gpsNow()});save();if(curTab==='tx')renderTx()}}
+      if(r.isFinal){const text=r[0].transcript.trim();if(text){const o=recObj;S.transcript.push({t:Date.now(),rec:o?o.n:null,rel:o?Math.round((Date.now()-o.start)/1000):null,text,gps:gpsNow()});save();if(curTab==='tx')renderTx()}}
       else interim+=r[0].transcript}
-    const last=S.transcript.slice(-2).map(x=>esc(x.text)).join(' ');$('cap').innerHTML=last+(interim?' <i>'+esc(interim)+'</i>':'');
-  };
-  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){txWant=false;toast('Transcript blocked: allow Speech Recognition in Settings',4000)}};
-  sr.onend=()=>{sr=null;if(txWant&&rec)setTimeout(startTx,250)};
+    renderLive()};
+  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){txWant=false;txOn=false;$('bTx').classList.remove('on');$('txState').textContent='Blocked';toast('Transcript blocked: allow Microphone and Speech Recognition for this app in Settings',4500)}
+    else if(e.error==='network'){$('txState').textContent='Needs signal for speech-to-text'}};
+  sr.onend=()=>{sr=null;interim='';if(txWant)setTimeout(startTx,250)};
   try{sr.start()}catch(e){sr=null}
 }
-function stopTx(){txWant=false;if(sr){try{sr.stop()}catch(e){}}sr=null;setTimeout(()=>$('cap').innerHTML='',1500)}
+function stopTx(){txWant=false;if(sr){try{sr.stop()}catch(e){}}sr=null;interim='';$('txState').textContent='Stopped';setTimeout(()=>{if(!txWant)$('tx').classList.add('hide')},1200)}
 
 /* ---------- photos ---------- */
 $('bShot').onclick=async()=>{
+  startCompass();
   if(!stream&&!(await camOn())){toast(FRAMED?'Camera is off in this preview. Use Library to add photos.':'Camera not available');return}
   for(let i=0;i<20&&!cam.videoWidth;i++)await new Promise(r=>setTimeout(r,100));
   const w=cam.videoWidth,h=cam.videoHeight;if(!w){toast('Camera not ready');return}
@@ -545,40 +594,39 @@ $('bShot').onclick=async()=>{
   c.toBlob(b=>addPhoto(b,w,h,'camera'),'image/jpeg',.9);
 };
 $('bLib').onclick=$('bLib2').onclick=()=>$('fLib').click();
+$('bMap').onclick=()=>{closeDrawer();goPage(mapIdx())};
 $('bGps').onclick=()=>{startGps();toast(fix?`GPS ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)} ±${Math.round(fix.acc)} m`:FRAMED?'GPS is off in this preview':'Waiting for a GPS fix…',2500)};
 $('fLib').onchange=async()=>{let first=null;for(const f of $('fLib').files){const im=await loadImg(f);const at=await addPhoto(f,im.naturalWidth,im.naturalHeight,'library');if(first===null)first=at}$('fLib').value='';if(first!==null)goPage(first)};
 const loadImg=b=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(b)});
 async function addPhoto(blob,w,h,src){
   const n=(S.photoSeq=(S.photoSeq||0)+1);const id=uid();const k=`${S.id}/ph/${id}`;
   await putBlob(k,blob);
-  const o=recObj,t=Date.now(),g=gpsNow();S.photos.push({id,n,t,gps:g,w,h,src,orig:k,caption:'',rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,fromSheet:pg+1});
+  const o=recObj,t=Date.now(),g=gpsNow(),hd=src==='camera'?head:null;S.photos.push({id,n,t,gps:g,head:hd,w,h,src,orig:k,caption:'',rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,fromSheet:pg+1});
+  S.transcript.push({t,kind:'photo',photo:n,rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,gps:g,text:`PHOTO P${pad2(n)}${hd!=null?` · facing ${card(hd)} (${hd}°)`:''}${g?` · ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)} ±${g.acc} m`:''}`});renderLive();
   const at=insertSheet({id:uid(),kind:'photo',photo:id,t,gps:g,strokes:[],text:'',h:screenH()});
-  if(at<=pg)pg++;   // keep the sheet you're on
-  save();renderPhotos();counts();showPage();toast(`Photo P${pad2(n)} → sheet ${at+1}`,1500);return at;
+  pg=at;   // go straight to the new photo sheet so it can be marked up
+  save();counts();showPage();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · sheet ${at+1}`,1600);return at;
 }
 const thumbs=new Map();
 async function thumb(p){const k=p.orig;const key=k+':'+(p.mv||0);if(thumbs.has(key))return thumbs.get(key);const b=await getBlob(k);const u=b?URL.createObjectURL(b):'';thumbs.set(key,u);return u}
-async function renderPhotos(){
-  const g=$('photoGrid');if(!S.photos.length){g.innerHTML='<div class="empty">No photos yet. Use the camera button, or ＋ Library to add from the camera roll.</div>';return}
-  const urls=await Promise.all(S.photos.map(thumb));
-  g.innerHTML=S.photos.map((p,i)=>{const si=S.pages.findIndex(q=>q.photo===p.id);const marked=si>=0&&S.pages[si].strokes.length;return `<button class="ph" data-i="${i}"><img src="${urls[i]}" alt=""><span>P${pad2(p.n)} · sheet ${si+1}</span>${marked?'<em>marked</em>':''}</button>`}).join('');
-}
-$('photoGrid').onclick=e=>{const b=e.target.closest('.ph');if(!b)return;const ph=S.photos[+b.dataset.i];closeDrawer();goPage(S.pages.findIndex(q=>q.photo===ph.id))};
+async function renderPhotos(){}
 
 /* ---------- drawer: photos, transcript, marks ---------- */
-let curTab='photos';
+let curTab='tx';
 const openDrawer=t=>{$('drawer').classList.remove('hide');$('bDrawer').classList.add('on');if(t)setTab(t)};
 const closeDrawer=()=>{$('drawer').classList.add('hide');$('bDrawer').classList.remove('on')};
 $('bDrawer').onclick=()=>$('drawer').classList.contains('hide')?openDrawer():closeDrawer();
 $('bDrawerX').onclick=closeDrawer;
-function setTab(t){curTab=t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));$('pPhotos').classList.toggle('hide',t!=='photos');$('pTx').classList.toggle('hide',t!=='tx');$('pMarks').classList.toggle('hide',t!=='marks');if(t==='tx')renderTx();if(t==='marks')renderMarks()}
+function setTab(t){curTab=t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));$('pTx').classList.toggle('hide',t!=='tx');$('pMarks').classList.toggle('hide',t!=='marks');if(t==='tx')renderTx();if(t==='marks')renderMarks()}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-$('bMark').onclick=async()=>{if(!S)return;const t0=Date.now(),g0=gpsNow(),o=recObj;const label=await ask('Mark this moment','','e.g. TP1 tank outlet, pump pad, pipe rack 14 ft');if(label===null)return;S.marks.push({t:t0,label:label||'Mark',gps:g0,rec:o?o.n:null,rel:o?Math.round((t0-o.start)/1000):null,page:pg+1});save();renderMarks();counts();if(kindOf(S.pages[pg])==='map')drawGrid(gx);toast('Marked')};
 const stamp=x=>`${clock(x.t)}${x.rec?` · R${pad2(x.rec)} +${mmss(x.rel)}`:''}`;
-function renderTx(){const p=$('pTx');p.innerHTML=S.transcript.length?S.transcript.map(x=>`<div class="row"><small>${stamp(x)}</small>${esc(x.text)}</div>`).join(''):'<div class="empty">The transcript fills in while you record (Transcript on in the camera window).</div>';p.scrollTop=p.scrollHeight}
-function renderMarks(){const p=$('pMarks');const g=x=>x.gps?` · ${x.gps.lat.toFixed(5)}, ${x.gps.lon.toFixed(5)} ±${x.gps.acc} m`:'';
-  p.innerHTML=(S.marks.length?S.marks.map(x=>`<div class="row"><small>${stamp(x)}${g(x)} · p${x.page||1}</small>${esc(x.label)}</div>`).join(''):'<div class="empty">No marks yet. ＋ Mark drops a timestamped, GPS-stamped bookmark.</div>')+`<div class="empty">GPS track: ${S.track.length} points. Indoors GPS is usually good to 5–30 m: enough for the building and area, not the pipe.</div>`}
-function counts(){if(!S)return;const secs=S.recordings.reduce((a,r)=>a+((r.end||Date.now())-r.start)/1000,0);$('cntTxt').textContent=`${S.pages.length} pg · ${S.photos.length} photos · ${S.recordings.length} rec ${mmss(secs)} · ${S.marks.length} marks`;const bd=$('phBadge');bd.textContent=S.photos.length;bd.classList.toggle('hide',!S.photos.length)}
+function renderTx(){const p=$('pTx');p.innerHTML=S.transcript.length?S.transcript.map((x,i)=>`<div class="row tl${x.flag?' flag':''}${x.kind==='photo'?' ph':''}" data-i="${i}"><small>${stamp(x)}</small>${esc(x.text)}</div>`).join(''):'<div class="empty">Tap the mic on the capture strip to start the live transcript. Tap any line to flag it for follow-up.</div>';p.scrollTop=p.scrollHeight}
+$('pTx').onclick=e=>{const l=e.target.closest('.tl');if(!l)return;const x=S.transcript[+l.dataset.i];if(!x)return;x.flag=!x.flag;save();renderTx();renderLive()};
+function renderMarks(){const p=$('pMarks');
+  p.innerHTML=(S.photos.length?S.photos.map(x=>{const si=S.pages.findIndex(q=>q.photo===x.id);return `<div class="row tl" data-s="${si}"><small>${clock(x.t)} · sheet ${si+1}</small><b>P${pad2(x.n)}</b>${x.head!=null?` · facing ${card(x.head)} (${x.head}°)`:''}${x.gps?` · ${x.gps.lat.toFixed(5)}, ${x.gps.lon.toFixed(5)} ±${x.gps.acc} m`:' · no GPS fix'}</div>`}).join(''):'<div class="empty">No photos yet. Each photo is pinned here and on the walk map with its time, GPS and facing.</div>')
+  +`<div class="empty">GPS track: ${S.track.length} points. Indoors GPS is usually good to 5–30 m: enough for the building and area, not the pipe. Facing comes from the iPad compass (general direction).</div>`}
+$('pMarks').onclick=e=>{const l=e.target.closest('[data-s]');if(!l)return;closeDrawer();goPage(+l.dataset.s)};
+function counts(){if(!S)return;const secs=S.recordings.reduce((a,r)=>a+((r.end||Date.now())-r.start)/1000,0);$('cntTxt').textContent=`${S.pages.length} pg · ${S.photos.length} photos · ${S.recordings.length} rec ${mmss(secs)} · ${S.marks.length} marks`}
 
 /* ---------- sessions ---------- */
 async function showHome(){
@@ -598,7 +646,7 @@ $('sessList').onclick=async e=>{
 const walkName=s=>'Walk · '+new Date(s.created).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 function newWalk(){
   if(rec)stopRec();
-  const s={id:uid(),created:Date.now(),pages:[],photos:[],recordings:[],transcript:[],marks:[],track:[],app:'Walkthrough (Mind Palace) '+APP_VERSION};
+  const s={id:uid(),created:Date.now(),pages:[],photos:[],recordings:[],transcript:[],marks:[],track:[],app:'Site Walk (Mind Palace) '+APP_VERSION};
   s.pages.push({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});
   ensureSheets(s);putSess(s);openSess(s);
 }
@@ -606,7 +654,7 @@ $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
 function openSess(s){
   ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
-  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();startGps();
+  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();
   pref('last',S.id);
 }
 $('bHome').onclick=showHome;
@@ -648,36 +696,36 @@ async function makePdf(canvases){
   add(`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${x0}\n%%EOF\n`);
   return new Blob(parts,{type:'application/pdf'});
 }
-const sheetLabel=(p,i)=>{const ph=photoOf(p),k=kindOf(p);return `Sheet ${i+1}: ${k==='photo'&&ph?`photo P${pad2(ph.n)} (photos/P${pad2(ph.n)}.jpg)`:k==='map'?'walk map':'notes'}`};
+const sheetLabel=(p,i)=>{const ph=photoOf(p),k=kindOf(p);return `Sheet ${i+1}: ${k==='photo'&&ph?`photo P${pad2(ph.n)}`:k==='map'?'walk map':'notes'}`};
 const gstr=g=>g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} (±${g.acc} m)`:'no fix';
 function summaryMd(){
   const L=[];const d=new Date(S.created);const dur=S.recordings.reduce((a,r)=>a+((r.end||r.start)-r.start)/1000,0);
-  L.push(`# Walkthrough – field briefing for Claude`,'',
-`Claude, this is a site walk I captured with **Walkthrough (powered by Mind Palace)** on ${d.toLocaleString()}. Treat this whole bundle as the opening brief for a new Quote Development job. Everything I saw, said, sketched and photographed on site is in here.`,'',
+  L.push(`# Site Walk – field briefing for Claude`,'',
+`Claude, this is a site walk I captured with **Site Walk (powered by Mind Palace)** on ${d.toLocaleString()}. Treat this whole bundle as the opening brief for a new Quote Development job. Everything I saw, said, sketched and photographed on site is in here.`,'',
 `## What to do with it`,
-`1. Read everything below and every file in this bundle. **Walk sheets.pdf** has every sheet in order: my notes and sketches, each photo on its own sheet with my markup drawn on it (numbered P01, P02…), and the walk map with my GPS path, numbered photo pins and marks. Also read the typed notes and captions, the full-resolution photos, the marks and the transcript.`,
+`1. Read everything below and every file in this bundle. **Walk sheets.pdf** has every sheet in order: my notes and sketches, each photo on its own sheet with my markup drawn on it (numbered P01, P02…, stamped with time, GPS and the direction I was facing), and the walk map with my GPS path and numbered photo pins. Each photo is also a marker in the transcript, so you can tie what was said to what I was looking at. Lines I flagged ⚑ during the walk are things I want followed up.`,
 `2. Work out from it: the customer and site, the project name and quote # if they were said or written, the scope, equipment and tags, line sizes and routes, tie points (TP1… in product-flow order), elevations and dimensions, existing vs new, and anything the customer asked for or ruled out.`,
 `3. Give me a short scope summary and a list of open questions (anything missing, unclear or in conflict) before building anything.`,
 `4. Then build the Mind Palace v3.0 model per the project standard, and carry on with the parts list, drawings and quote as usual.`,
 `GPS positions are only good to the ± metres shown: use them for building and area context, not pipe position.`,'',
 `## What's in this bundle`,
 `- Walk sheets.pdf: ${S.pages.length} sheet(s) (${S.pages.filter(p=>kindOf(p)==='note').length} notes, ${S.photos.length} photo, 1 map); typed notes and captions in notes/sheet-NN.txt`,
-`- photos/PNN.jpg: the ${S.photos.length} original photo(s) at full resolution (the marked-up versions are in the PDF)`,
-...S.pages.map((p,i)=>'  - '+sheetLabel(p,i)+(p.strokes.length?' (marked up)':'')),
+...S.pages.map((p,i)=>'  - '+sheetLabel(p,i)+(photoOf(p)&&photoOf(p).head!=null?` facing ${card(photoOf(p).head)}`:'')+(p.strokes.length?' (marked up)':'')),
 `- ${S.recordings.length} recording(s), ${mmss(dur)} total${S.recordings.length?' (video files are in the full export only)':''}`,
-`- transcript.txt: ${S.transcript.length} line(s) of the conversation`,
+`- transcript.txt: ${S.transcript.filter(x=>x.kind!=='photo').length} spoken line(s), ${S.photos.length} photo marker(s), ${S.transcript.filter(x=>x.flag).length} flagged for follow-up`,
 `- ${S.marks.length} mark(s), ${S.track.length} GPS point(s): gps-track.geojson`,
 `- session.json: the raw data`,'');
   L.push('## Timeline (everything in the order it happened)');
   const ev=[...S.pages.map((p,i)=>({p,i})).filter(({p})=>kindOf(p)==='note').map(({p,i})=>({t:p.t,s:`NOTES SHEET ${i+1} started${p.text?` – typed: ${p.text.replace(/\s+/g,' ').trim()}`:''}`,g:p.gps})),
-    ...S.photos.map(p=>{const si=S.pages.findIndex(q=>q.photo===p.id),q=S.pages[si];return {t:p.t,s:`PHOTO P${pad2(p.n)} – sheet ${si+1} of the PDF, photos/P${pad2(p.n)}.jpg${q&&q.strokes.length?' (marked up)':''}${q&&q.text?` – "${q.text.replace(/\s+/g,' ').trim()}"`:''}`,g:p.gps,r:p}}),
+    ...S.photos.map(p=>{const si=S.pages.findIndex(q=>q.photo===p.id),q=S.pages[si];return {t:p.t,s:`PHOTO P${pad2(p.n)} – sheet ${si+1} of the PDF${p.head!=null?`, facing ${card(p.head)} (${p.head}°)`:''}${q&&q.strokes.length?' (marked up)':''}${q&&q.text?` – "${q.text.replace(/\s+/g,' ').trim()}"`:''}`,g:p.gps,r:p}}),
     ...S.marks.map(m=>({t:m.t,s:`MARK – ${m.label} (on sheet ${m.page||1})`,g:m.gps,r:m})),
     ...S.recordings.map(r=>({t:r.start,s:`RECORDING R${pad2(r.n)} start (${mmss(((r.end||r.start)-r.start)/1000)})`,g:r.gps})),
-    ...S.transcript.map(x=>({t:x.t,s:`SAID: ${x.text}`,r:x}))].sort((a,b)=>a.t-b.t);
+    ...S.transcript.filter(x=>x.kind!=='photo').map(x=>({t:x.t,s:`${x.flag?'⚑ FOLLOW UP – ':''}SAID: ${x.text}`,r:x}))].sort((a,b)=>a.t-b.t);
   for(const e of ev)L.push(`- ${clock(e.t)}${e.r&&e.r.rec?` [R${pad2(e.r.rec)} +${mmss(e.r.rel)}]`:''} ${e.s}${e.g?` @ ${gstr(e.g)}`:''}`);
   if(!ev.length)L.push('- (nothing captured)');
   L.push('','## Typed notes and captions by sheet');S.pages.forEach((p,i)=>L.push('',`### ${sheetLabel(p,i)}`,p.text||'(none)'));
-  L.push('','## Full transcript',S.transcript.length?S.transcript.map(x=>`[${clock(x.t)}] ${x.text}`).join('\n'):'(no transcript)');
+  const fl=S.transcript.filter(x=>x.flag);if(fl.length){L.push('','## ⚑ Flagged for follow-up (ask me about these)');fl.forEach(x=>L.push(`- [${clock(x.t)}] ${x.text}`))}
+  L.push('','## Full transcript',S.transcript.length?S.transcript.map(x=>`[${clock(x.t)}]${x.flag?' ⚑':''} ${x.text}`).join('\n'):'(no transcript)');
   return L.join('\n');
 }
 function geojson(){
@@ -686,7 +734,7 @@ function geojson(){
   for(const m of S.marks)if(m.gps)f.push({type:'Feature',properties:{kind:'mark',label:m.label,acc_m:m.gps.acc,time:new Date(m.t).toISOString()},geometry:{type:'Point',coordinates:[m.gps.lon,m.gps.lat]}});
   return JSON.stringify({type:'FeatureCollection',features:f},null,1);
 }
-const fname=()=>{const d=new Date(S.created);return `Walkthrough ${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}${pad2(d.getMinutes())}`};
+const fname=()=>{const d=new Date(S.created);return `Site Walk ${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}${pad2(d.getMinutes())}`};
 async function doExport(full){
   const msg=$('expMsg');msg.textContent='Building…';
   try{
@@ -697,8 +745,7 @@ async function doExport(full){
     const cv=[];for(let i=0;i<S.pages.length;i++){msg.textContent=`Sheet ${i+1} of ${S.pages.length}…`;cv.push(await sheetCanvas(S.pages[i]))}
     msg.textContent='Building the sheets PDF…';F.push({name:base+'Walk sheets.pdf',data:await makePdf(cv),t:S.created});
     S.pages.forEach((p,i)=>{if(p.text)F.push({name:base+`notes/sheet-${pad2(i+1)}.txt`,data:p.text})});
-    for(const p of S.photos){const b=await getBlob(p.orig);if(b)F.push({name:base+`photos/P${pad2(p.n)}.jpg`,data:b,t:p.t})}
-    F.push({name:base+'transcript.txt',data:S.transcript.map(x=>`[${clock(x.t)}${x.rec?` R${pad2(x.rec)} +${mmss(x.rel)}`:''}] ${x.text}`).join('\n')||'(no transcript)'});
+    F.push({name:base+'transcript.txt',data:S.transcript.map(x=>`[${clock(x.t)}${x.rec?` R${pad2(x.rec)} +${mmss(x.rel)}`:''}]${x.flag?' ⚑ FOLLOW UP':''} ${x.text}`).join('\n')||'(no transcript)'});
     F.push({name:base+'gps-track.geojson',data:geojson()});
     if(full)for(const r of S.recordings){msg.textContent=`Recording R${pad2(r.n)}…`;const bs=[];for(const k of r.chunks){const b=await getBlob(k);if(b)bs.push(b)}if(bs.length)F.push({name:base+`recordings/R${pad2(r.n)}.${/webm/.test(r.mime)?'webm':'mp4'}`,data:new Blob(bs,{type:r.mime}),t:r.start})}
     msg.textContent='Zipping…';const z=await zip(F);const file=new File([z],fname()+(full?' (full)':'')+'.zip',{type:'application/zip'});
@@ -715,10 +762,10 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='1.9';
+const APP_VERSION='2.0';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
-    if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Walkthrough now works with no signal.',3500)});
+    if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
   }).catch(()=>{});
 }
 /* ---------- boot ---------- */

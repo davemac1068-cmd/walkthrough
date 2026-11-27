@@ -39,7 +39,7 @@ open(f'{out}/index.html', 'w', encoding='utf-8').write(html.replace('__LOGO__', 
 open(f'{out}/sw.js', 'w', encoding='utf-8').write(sw)
 shutil.copy(f'{src_dir}/manifest.webmanifest', f'{out}/manifest.webmanifest')
 
-zp = os.path.join(os.path.dirname(os.path.abspath(out)), f'Walkthrough v{ver} - upload to Netlify.zip')
+zp = os.path.join(os.path.dirname(os.path.abspath(out)), f'Site Walk v{ver} - upload to Netlify.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
     for f in ['index.html', 'sw.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']:
         z.write(f'{out}/{f}', f)

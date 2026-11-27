@@ -1,6 +1,6 @@
 {
-  "name": "Walkthrough · powered by Mind Palace",
-  "short_name": "Walkthrough",
+  "name": "Site Walk · powered by Mind Palace",
+  "short_name": "Site Walk",
   "description": "Midwest Process site-walk sketch pad, camera, recording and GPS for Mind Palace quotes",
   "start_url": "./",
   "scope": "./",
