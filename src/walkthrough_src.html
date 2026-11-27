@@ -338,7 +338,7 @@ function drawFrame(x,P){
   const lh=24,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=14;
   const F1='600 13px -apple-system,system-ui,sans-serif',F2='12px -apple-system,system-ui,sans-serif',FT='800 12px -apple-system,system-ui,sans-serif';
   const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
-  const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo':k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
+  const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo':k==='map'?'Walk map · punch list':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
   x.font=F1;const w1=x.measureText(t1).width;x.font=F2;const w2=x.measureText(t2).width;x.font=FT;const tw=Math.max(36,x.measureText(tag).width+16);
   x.fillStyle='#f7f9f8ee';x.fillRect(8,y-5,lw+w1+w2+tw+86,lh+10);
   if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,14,y,lw,lh);
@@ -387,7 +387,8 @@ function adjEnd(){adj=null;adjT.clear();clr(live,lx);save()}
 let MAPHITS=[];   // photo pins on the map sheet, for tap-to-open
 function drawMap(x){
   const live=x===gx;if(live)MAPHITS=[];
-  const L=70,T=76,R=70,B=50,aw=PW-L-R,ah=PH-T-B;
+  const L=70,T=76,R=70,B=50,GAP=34,full=PW-L-R,aw=Math.round(full*2/3-GAP/2),ah=PH-T-B;
+  drawPunch(x,L+aw+GAP,T,full-aw-GAP,ah,live);
   const pts=S.track.map(p=>({lat:p.lat,lon:p.lon}));
   const pins=S.photos.filter(p=>p.gps),flags=S.marks.filter(m=>m.gps);
   const all=[...pts,...pins.map(p=>p.gps),...flags.map(m=>m.gps)];
@@ -421,6 +422,43 @@ function drawMap(x){
   x.fillStyle='#5b7a52';x.fillText(`${S.track.length} GPS points${acc!==null?` · typical accuracy ±${acc} m`:''} · ${pins.length} photo pin${pins.length===1?'':'s'}${flags.length?` · ${flags.length} marks`:''}`,L,T+26);
   x.restore();
 }
+/* ---------- punch list: commitments and requests picked out of the live transcript ---------- */
+let PUNCHHITS=[];
+const RX_ME=/\b(i'?ll|i will|i'?m going to|i am going to|i'?m gonna|we'?ll|we will|we'?re going to|we'?re gonna|let me|i need to|we need to|i have to|we have to|i should|i can get|i'?ll get|i'?ll send|i'?ll have|i'?ll check|i'?ll look|i'?ll follow|i owe|on me|i'?ll take care|i'?ll find out)\b/i;
+const RX_ASK=/\b(can you|could you|would you|will you|can we get|could we get|please|i need you|we need you|i'?d like you|i want you|we want|they want|i want|we'?d like|make sure|don'?t forget|remember to|need a quote|send me|send us|get me|get us|price out|quote (me|us|out)|how much|what would it cost|we'?re looking for|we need a|we need an|we need the)\b/i;
+function punchItems(){const out=[];if(!S)return out;
+  S.transcript.forEach((x,i)=>{if(x.kind==='photo'||!x.text||x.nopunch)return;const t=x.text.trim();
+    const me=RX_ME.test(t),ask=RX_ASK.test(t);if(!me&&!ask&&!x.flag)return;
+    out.push({i,x,kind:x.flag&&!me&&!ask?'FLAG':me&&!ask?'ME':ask&&!me?'ASKED':(/\b(can you|could you|would you|please)\b/i.test(t)?'ASKED':'ME'),text:t})});
+  return out}
+function wrapLines(x,t,w,max){const words=t.split(/\s+/),L=[];let c='';for(const wd of words){const tr=c?c+' '+wd:wd;if(x.measureText(tr).width>w&&c){L.push(c);c=wd;if(L.length===max)break}else c=tr}
+  if(L.length<max&&c)L.push(c);else if(L.length===max&&c&&words.join(' ')!==L.join(' ')){let z=L[max-1];while(z&&x.measureText(z+'…').width>w)z=z.slice(0,-1);L[max-1]=z+'…'}return L}
+function drawPunch(x,X,Y,W,H,live){if(live)PUNCHHITS=[];
+  x.save();x.fillStyle='#ffffffb0';x.fillRect(X-10,Y-10,W+20,H+20);x.strokeStyle='#a9cc9b';x.lineWidth=1;x.strokeRect(X-10,Y-10,W+20,H+20);
+  const it=punchItems(),open=it.filter(p=>!p.x.done).length;
+  x.fillStyle='#3e5a37';x.font='700 16px -apple-system,system-ui,sans-serif';x.fillText('Punch list',X,Y+8);
+  x.fillStyle='#5b7a52';x.font='12px -apple-system,system-ui,sans-serif';x.fillText(it.length?`${open} open · ${it.length-open} done · tap a box to check off`:'From the conversation',X,Y+26);
+  x.fillStyle='#a9cc9b';x.fillRect(X,Y+36,W,1.2);
+  if(!it.length){x.fillStyle='#5b7a52';x.font='13px -apple-system,system-ui,sans-serif';
+    ['As the live transcript hears commitments','("I\'ll send…", "we need to…") and requests','("can you…", "make sure…"), they land','here as punch items.','','Tap any transcript line to flag it and','it shows up here too.'].forEach((l,k)=>x.fillText(l,X,Y+62+k*19));x.restore();return}
+  const C={ME:['#1f4fbf','ME'],ASKED:['#18803a','ASKED'],FLAG:['#e07b1a','⚑']};let y=Y+48,n=0;const lh=16,bottom=Y+H-8;
+  for(let k=0;k<it.length;k++){const p=it[k];x.font='13px -apple-system,system-ui,sans-serif';const lines=wrapLines(x,p.text,W-34,3),rh=Math.max(24,lines.length*lh+22);
+    if(y+rh>bottom){x.fillStyle='#5b7a52';x.font='italic 12px -apple-system,system-ui,sans-serif';x.fillText(`+ ${it.length-k} more in the export briefing`,X+30,y+12);break}
+    n++;const done=!!p.x.done;
+    // checkbox
+    x.strokeStyle=done?'#18803a':'#3e5a37';x.lineWidth=1.6;x.fillStyle='#fff';rr(x,X,y+1,18,18,3);x.fill();x.stroke();
+    if(done){x.strokeStyle='#18803a';x.lineWidth=2.4;x.beginPath();x.moveTo(X+4,y+10);x.lineTo(X+8,y+15);x.lineTo(X+15,y+5);x.stroke()}
+    if(live)PUNCHHITS.push({x:X-6,y:y-4,w:W+12,h:rh,i:p.i});
+    // number · who · time
+    const [col,lab]=C[p.kind];x.font='800 10px -apple-system,system-ui,sans-serif';const lw=x.measureText(lab).width+10;
+    x.fillStyle='#3e5a37';x.font='700 12px -apple-system,system-ui,sans-serif';x.fillText(`${n}.`,X+26,y+13);const nw=x.measureText(`${n}. `).width;
+    x.fillStyle=done?'#9bb39a':col;rr(x,X+26+nw,y+3,lw,14,4);x.fill();x.fillStyle='#fff';x.font='800 10px -apple-system,system-ui,sans-serif';x.fillText(lab,X+31+nw,y+13.5);
+    x.fillStyle='#7a8f76';x.font='11px -apple-system,system-ui,sans-serif';x.fillText(new Date(p.x.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),X+32+nw+lw,y+13);
+    // text
+    x.fillStyle=done?'#9bb39a':'#1b2228';x.font='13px -apple-system,system-ui,sans-serif';
+    lines.forEach((l,j)=>{const ty=y+30+j*lh;x.fillText(l,X+26,ty);if(done){const tw=x.measureText(l).width;x.fillRect(X+26,ty-4,tw,1.2);x.fillStyle='#9bb39a'}});
+    y+=rh+8;x.strokeStyle='#dfe9dc';x.lineWidth=1;x.beginPath();x.moveTo(X+26,y-4);x.lineTo(X+W,y-4);x.stroke()}
+  x.restore()}
 LOGO.onload=()=>{if(S)drawGrid(gx)};
 function strokeOn(x,s,from=0){
   const P=s.pts;if(!P.length)return;
@@ -516,6 +554,9 @@ const endStroke=e=>{
      if(a[0]>r.x&&a[0]<r.x+r.w&&a[1]>r.y&&a[1]<r.y+r.h){
        if(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-a[0],lastTap.y-a[1])<40&&lastTap.pg===pg){const i=P.strokes.indexOf(lastTap.s);if(i>=0)P.strokes.splice(i,1);lastTap=null;redrawInk();adjStart();return}
        lastTap={t:now,x:a[0],y:a[1],s,pg}}}}
+  if(kindOf(S.pages[pg])==='map'&&PUNCHHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=PUNCHHITS.find(r=>a[0]>r.x&&a[0]<r.x+r.w&&a[1]>r.y&&a[1]<r.y+r.h);
+      if(h){if(s.tool==='er')redrawInk();const t=S.transcript[h.i];t.done=!t.done;save();drawGrid(gx);toast(t.done?'Checked off':'Back on the list',800);return}}}
   if(kindOf(S.pages[pg])==='map'&&MAPHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
     if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=MAPHITS.find(m=>Math.hypot(m.x-a[0],m.y-a[1])<24||(a[0]>m.x+10&&a[0]<m.x+60&&Math.abs(a[1]-(m.y-8))<12));
       if(h){if(s.tool==='er')redrawInk();const i=S.pages.findIndex(q=>q.photo===h.id);if(i>=0){goPage(i);const ph=S.photos.find(f=>f.id===h.id);toast(`Photo P${pad2(ph.n)}`,900)}return}}}if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save()};
@@ -634,7 +675,7 @@ $('txBody').onclick=e=>{const l=e.target.closest('.tl');if(!l||!S)return;const x
 function renderLive(){if(!S)return;const b=$('txBody');const atEnd=b.scrollTop+b.clientHeight>=b.scrollHeight-30;
   const from=Math.max(0,S.transcript.length-60);
   b.innerHTML=S.transcript.slice(from).map((x,j)=>`<div class="tl${x.flag?' flag':''}${x.kind==='photo'?' ph':''}" data-i="${from+j}"><small>${clock(x.t)}</small>${esc(x.text)}</div>`).join('')+(interim?`<div class="tl"><i>${esc(interim)}</i></div>`:'')+(!S.transcript.length&&!interim?'<div class="tl"><i>Listening… speak normally. Photos you take show up here too.</i></div>':'');
-  if(atEnd)b.scrollTop=b.scrollHeight}
+  if(atEnd)b.scrollTop=b.scrollHeight;if(kindOf(S.pages[pg])==='map'){clearTimeout(renderLive.t);renderLive.t=setTimeout(()=>{if(S&&kindOf(S.pages[pg])==='map')drawGrid(gx)},400)}}
 function startTx(){
   if(!SR||sr)return;txWant=true;$('tx').classList.remove('hide');$('tx').classList.toggle('small',!txBig);$('txState').textContent='Listening';renderLive();
   sr=new SR();sr.continuous=true;sr.interimResults=true;sr.lang=navigator.language||'en-US';
@@ -791,6 +832,8 @@ function summaryMd(){
   for(const e of ev)L.push(`- ${clock(e.t)}${e.r&&e.r.rec?` [R${pad2(e.r.rec)} +${mmss(e.r.rel)}]`:''} ${e.s}${e.g?` @ ${gstr(e.g)}`:''}`);
   if(!ev.length)L.push('- (nothing captured)');
   L.push('','## Typed notes and captions by sheet');S.pages.forEach((p,i)=>L.push('',`### ${sheetLabel(p,i)}`,p.text||'(none)'));
+  const pu=punchItems();if(pu.length){L.push('','## Punch list (commitments and requests picked out of the conversation)','ME = something I said I would do · ASKED = something the customer asked for · ⚑ = a line I flagged. Treat these as scope and follow-up items for the quote; confirm any that read oddly (speech-to-text).');
+    pu.forEach(p=>L.push(`- [${p.x.done?'x':' '}] ${p.kind==='FLAG'?'⚑':p.kind} [${clock(p.x.t)}] ${p.text}`))}
   const fl=S.transcript.filter(x=>x.flag);if(fl.length){L.push('','## ⚑ Flagged for follow-up (ask me about these)');fl.forEach(x=>L.push(`- [${clock(x.t)}] ${x.text}`))}
   L.push('','## Full transcript',S.transcript.length?S.transcript.map(x=>`[${clock(x.t)}]${x.flag?' ⚑':''} ${x.text}`).join('\n'):'(no transcript)');
   return L.join('\n');
@@ -829,7 +872,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.4';
+const APP_VERSION='2.5';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
