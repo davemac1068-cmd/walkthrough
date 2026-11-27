@@ -1,0 +1,29 @@
+# Walkthrough · powered by Mind Palace — iPad app (dev notes)
+
+**What it is:** Dave's offline iPad site-walk app. It opens straight onto a full-screen engineering-grid notepad (Midwest Process logo upper left) with a thin drawing strip on one side and a thin capture strip on the other (camera preview, photo, record, mic/live transcript, flip, library, mark, GPS, photos/transcript/marks drawer, export, saved walks). Everything is stored on the iPad (IndexedDB) and works with no signal once installed.
+
+**Purpose:** a walk's export is one long briefing for Claude. The zip's `START HERE - briefing for Claude.md` tells Claude to read the note-page images, typed notes, photos + markups + captions, marks, transcript and GPS, work out customer / project / quote # / scope / tags / line sizes / tie points from them, give a scope summary and open questions, then build the Mind Palace v3.0 model per the project standard. No project or customer fields in the app: those come from what Dave says and writes.
+
+**Live site:** https://walkthrough-powered-by-mind-palace.netlify.app (Netlify, Dave's account, project `walkthrough-powered-by-mind-palace`, Public). Installed on the iPad from Safari > Share > Add to Home Screen.
+
+## Files in this project
+- `Walkthrough app/walkthrough_src.html` — the app source. The logo is the placeholder `__LOGO__`. `APP_VERSION` is near the end of the script.
+- `Walkthrough app/sw.js` — offline cache. The build sets its VERSION to match APP_VERSION.
+- `Walkthrough app/manifest.webmanifest` — Home Screen name (Walkthrough) and icons.
+- `Walkthrough app/build_walkthrough.py` — builds the deployable folder plus `Walkthrough vX.Y - upload to Netlify.zip`. The logo and gear icons come from the first PNG in `Mind Palace/Mind Palace Viewer v3.0.html`.
+
+## How to change it (any chat)
+1. Read the four files above, stage them into one folder, and edit `walkthrough_src.html`. Bump `APP_VERSION` on every release, otherwise installed iPads keep the old copy.
+2. `python3 build_walkthrough.py <src_dir> <viewer.html> <out_dir>`
+3. Test headless (Chrome with fake camera/GPS): the app opens on the notepad; draw, take a photo, mark up, record, Mark, export; then go offline and reload.
+4. Save the changed sources back to `Walkthrough app/`.
+5. Deploy:
+   - **Now (manual):** in the Claude desktop app's built-in browser, open the Netlify project, click ＋ > "Upload a new version", and Dave picks the zip.
+   - **Planned:** a GitHub repo linked to Netlify, so pushing to the repo deploys automatically. Needs Dave to connect GitHub in claude.ai settings.
+6. iPad: open the app once with signal, close it, then open it again to get the new version.
+
+## Version history
+- 1.0–1.5: split screen → desk mode → full-screen sheet, logo, pinch zoom, rotation, two thin strips.
+- 1.6: offline install (service worker, manifest, gear icon); Netlify hosting.
+- 1.7: renamed "Walkthrough · powered by Mind Palace".
+- 1.8: no start page (opens straight onto the notepad, walks named by date/time); the export is a Claude briefing (`START HERE - briefing for Claude.md` plus full transcript); ☰ lists saved walks with ＋ New walk.

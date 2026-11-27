@@ -1,0 +1,18 @@
+# Netlify serves the ready-built app in /site. No build step.
+[build]
+  publish = "site"
+  command = ""
+
+# Always re-check the offline worker and the page so iPads pick up new versions.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
