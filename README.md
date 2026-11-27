@@ -37,3 +37,13 @@
 - 2.0: renamed Site Walk; Site Walk · powered by Mind Palace badge top right with the sheet tag, Midwest Process logo row bottom left; the camera shutter is the mark (time, GPS and compass facing stamped on the photo sheet, numbered pin with a facing wedge on the map, photo line in the transcript) and goes straight to the new photo sheet; Mark button removed; Map button on the capture strip; mic = live transcript panel (tap a line to flag it for follow-up; flags go in the briefing); photos live only in the sheets PDF (no separate photo files).
 - 1.9: 45° diamond grid; every photo is its own sheet (P01, P02…) marked up with the same pen; ◀ ▶ on the strip step through all sheets; walk map sheet (GPS path, numbered photo pins, mark flags, north arrow, scale bar); every sheet numbered; export = one 'Walk sheets.pdf' plus original photos, transcript and briefing. The separate photo-markup screen is gone.
 - 1.8: no start page (opens straight onto the notepad, walks named by date/time); the export is a Claude briefing (`START HERE - briefing for Claude.md` plus full transcript); ☰ lists saved walks with ＋ New walk.
+
+## Release rule
+Make and test changes, publish them to the Claude preview, commit locally — and push to `main` (a paid Netlify deploy) only when Dave says "okay, send it". Non-app commits get `[skip ci]`.
+
+## Preview before release (free)
+- Claude artifact **"Site Walk — PREVIEW"**: https://claude.ai/artifact/4F1ed5BLbDJQHrWhXeUYMQ (slug 1a403a7f-7287-47e3-bddb-fb1fb7ce29c3). After each change publish the built `site/` files there (index.html, manifest.webmanifest, icon-180/192/512.png).
+- Camera, mic and GPS are blocked inside Claude pages; drawing, sheets menu, swipe, photo move/resize (with Library photos), map and export work.
+
+## Netlify credits (free plan)
+300 credits a month; each production deploy costs 15. When they run out the site pauses until the next cycle (installed iPads keep working offline but can't update).
