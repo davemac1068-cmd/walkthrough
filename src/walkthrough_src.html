@@ -334,54 +334,56 @@ function drawFrame(x,P){
   const n=pg+1,N=S.pages.length,ph=photoOf(P),k=kindOf(P);
   const tag=k==='photo'&&ph?`P${pad2(ph.n)}`:k==='map'?'MAP':`S${pad2(n)}`,tagCol=k==='photo'?'#1f4fbf':k==='map'?'#18803a':'#3e5a37';
   x.save();x.textBaseline='middle';
-  // ---- bottom left: Midwest Process logo · walk · sheet ----
-  const lh=22,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=PH-30;
-  x.font='600 13px -apple-system,system-ui,sans-serif';const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
-  x.font='12px -apple-system,system-ui,sans-serif';const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo '+tag:k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
-  x.font='600 13px -apple-system,system-ui,sans-serif';const w1=x.measureText(t1).width;x.font='12px -apple-system,system-ui,sans-serif';const w2=x.measureText(t2).width;
-  x.fillStyle='#f7f9f8ee';x.fillRect(8,y-4,lw+w1+w2+70,lh+8);
+  // ---- top left: Midwest Process logo · walk · sheet · sheet tag ----
+  const lh=24,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=14;
+  const F1='600 13px -apple-system,system-ui,sans-serif',F2='12px -apple-system,system-ui,sans-serif',FT='800 12px -apple-system,system-ui,sans-serif';
+  const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
+  const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo':k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
+  x.font=F1;const w1=x.measureText(t1).width;x.font=F2;const w2=x.measureText(t2).width;x.font=FT;const tw=Math.max(36,x.measureText(tag).width+16);
+  x.fillStyle='#f7f9f8ee';x.fillRect(8,y-5,lw+w1+w2+tw+86,lh+10);
   if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,14,y,lw,lh);
-  x.fillStyle='#3e5a37';x.font='600 13px -apple-system,system-ui,sans-serif';x.fillText(t1,lw+28,y+lh/2);
-  x.fillStyle='#a9cc9b';x.fillRect(lw+38+w1,y+3,1.5,lh-6);
-  x.fillStyle='#5b7a52';x.font='12px -apple-system,system-ui,sans-serif';x.fillText(t2,lw+48+w1,y+lh/2);
-  // ---- top right: Site Walk · powered by Mind Palace badge, sheet tag built in ----
-  x.font='800 13px -apple-system,system-ui,sans-serif';const tw=Math.max(46,x.measureText(tag).width+20);
-  const bw=232+tw,bh=52,bx=PW-bw-12,by=10;
-  x.shadowColor='#0005';x.shadowBlur=8;x.shadowOffsetY=2;x.fillStyle='#1b2228';rr(x,bx,by,bw,bh,12);x.fill();x.shadowColor='transparent';
-  // icon: dotted footsteps winding to a map pin on a mini grid
-  const ix=bx+10,iy=by+8,is=36;x.save();rr(x,ix,iy,is,is,8);x.clip();x.fillStyle='#f7f9f8';x.fillRect(ix,iy,is,is);
-  x.strokeStyle='#b4cbc6';x.lineWidth=.8;x.beginPath();for(let i=0;i<=6;i++){x.moveTo(ix+i*6,iy);x.lineTo(ix+i*6,iy+is)}for(let k=-8;k<=8;k++){const yy=iy+is/2+k*6.93;x.moveTo(ix,yy+is/2*.577);x.lineTo(ix+is,yy-is/2*.577);x.moveTo(ix,yy-is/2*.577);x.lineTo(ix+is,yy+is/2*.577)}x.stroke();
-  x.fillStyle='#1f4fbf';[[5,31],[10,27],[13,22],[11,17],[15,13]].forEach(([a,b])=>{x.beginPath();x.ellipse(ix+a,iy+b,1.6,2.4,.5,0,7);x.fill()});
-  const px=ix+25,py=iy+15;x.fillStyle='#d93a2f';x.beginPath();x.arc(px,py-3,6.5,Math.PI*.85,Math.PI*.15);x.lineTo(px,py+10);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(px,py-3,2.4,0,7);x.fill();x.restore();
-  x.fillStyle='#fff';x.font='800 21px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',bx+56,by+21);
-  x.fillStyle='#8fb8ff';x.font='600 10.5px -apple-system,system-ui,sans-serif';x.fillText('powered by',bx+57,by+39);
-  x.fillStyle='#fff';x.font='700 11px -apple-system,system-ui,sans-serif';x.fillText('Mind Palace',bx+57+x.measureText('powered by ').width+3,by+39);
-  // sheet tag
-  x.fillStyle=tagCol;rr(x,bx+bw-tw-8,by+8,tw,bh-16,8);x.fill();x.fillStyle='#fff';x.font='800 15px -apple-system,system-ui,sans-serif';x.textAlign='center';x.fillText(tag,bx+bw-8-tw/2,by+bh/2+1);
+  x.fillStyle='#3e5a37';x.font=F1;x.fillText(t1,lw+28,y+lh/2);
+  x.fillStyle='#a9cc9b';x.fillRect(lw+38+w1,y+4,1.5,lh-8);
+  x.fillStyle='#5b7a52';x.font=F2;x.fillText(t2,lw+48+w1,y+lh/2);
+  const tx=lw+62+w1+w2;x.fillStyle=tagCol;rr(x,tx,y+2,tw,lh-4,6);x.fill();x.fillStyle='#fff';x.font=FT;x.textAlign='center';x.fillText(tag,tx+tw/2,y+lh/2+.5);x.textAlign='left';
+  // ---- bottom right: Site Walk · powered by Mind Palace, same quiet style ----
+  const is=26,by=PH-14-is;x.font='800 15px -apple-system,system-ui,sans-serif';const sw=x.measureText('Site Walk').width;
+  x.font='600 10.5px -apple-system,system-ui,sans-serif';const pw2=x.measureText('powered by ').width;x.font='700 10.5px -apple-system,system-ui,sans-serif';const mw=x.measureText('Mind Palace').width;
+  const bw=is+18+Math.max(sw,pw2+mw)+12,bx=PW-8-bw;
+  x.fillStyle='#f7f9f8ee';x.fillRect(bx,by-5,bw,is+10);
+  // icon: footsteps winding to a map pin on a mini iso grid
+  const ix=bx+8,iy=by,u=is/36;x.save();rr(x,ix,iy,is,is,6);x.clip();x.fillStyle='#fff';x.fillRect(ix,iy,is,is);
+  x.strokeStyle='#b4cbc6';x.lineWidth=.7;x.beginPath();for(let i=0;i<=6;i++){x.moveTo(ix+i*6*u,iy);x.lineTo(ix+i*6*u,iy+is)}for(let j=-8;j<=8;j++){const yy=iy+is/2+j*6.93*u;x.moveTo(ix,yy+is/2*.577);x.lineTo(ix+is,yy-is/2*.577);x.moveTo(ix,yy-is/2*.577);x.lineTo(ix+is,yy+is/2*.577)}x.stroke();
+  x.fillStyle='#1f4fbf';[[5,31],[10,27],[13,22],[11,17],[15,13]].forEach(([a,b])=>{x.beginPath();x.ellipse(ix+a*u,iy+b*u,1.6*u,2.4*u,.5,0,7);x.fill()});
+  const px=ix+25*u,py=iy+15*u;x.fillStyle='#d93a2f';x.beginPath();x.arc(px,py-3*u,6.5*u,Math.PI*.85,Math.PI*.15);x.lineTo(px,py+10*u);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(px,py-3*u,2.4*u,0,7);x.fill();x.restore();
+  x.strokeStyle='#a9cc9b';x.lineWidth=1;rr(x,ix,iy,is,is,6);x.stroke();
+  const qx=ix+is+10;x.fillStyle='#3e5a37';x.font='800 15px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',qx,by+8);
+  x.fillStyle='#5b7a52';x.font='600 10.5px -apple-system,system-ui,sans-serif';x.fillText('powered by',qx,by+21);
+  x.fillStyle='#1f4fbf';x.font='700 10.5px -apple-system,system-ui,sans-serif';x.fillText('Mind Palace',qx+pw2,by+21);
   x.restore();
 }
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function photoRect(P,ph){
   const iw=ph.w||4,ih=ph.h||3;
   if(P.place){const w=P.place.w;return{x:P.place.x,y:P.place.y,w,h:w*ih/iw}}
-  const L=60,T=72,R=60,B=46,aw=PW-L-R,ah=PH-T-B,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc;return{x:L+(aw-w)/2,y:T+(ah-h)/2,w,h}}
+  const L=60,T=60,R=60,B=56,aw=PW-L-R,ah=PH-T-B,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc;return{x:L+(aw-w)/2,y:T+(ah-h)/2,w,h}}
 function drawPhoto(x,P){
   const ph=photoOf(P);if(!ph)return;const im=photoImg(ph,true);
   const {x:x0,y:y0,w,h}=photoRect(P,ph);
   x.save();x.shadowColor='#0004';x.shadowBlur=10;x.fillStyle='#fff';x.fillRect(x0-6,y0-6,w+12,h+12);x.restore();
   if(im)x.drawImage(im,x0,y0,w,h);else{x.fillStyle='#d9e3d4';x.fillRect(x0,y0,w,h);x.fillStyle='#5b7a52';x.font='16px -apple-system,system-ui,sans-serif';x.fillText('Loading photo…',x0+16,y0+28)}
-  const info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}${ph.head!=null?`  ·  facing ${card(ph.head)} (${ph.head}°)`:''}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:'  ·  no GPS fix'}`;
-  x.font='12px -apple-system,system-ui,sans-serif';const tw=x.measureText(info).width;x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22);x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
+  let info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}${ph.head!=null?`  ·  facing ${card(ph.head)} (${ph.head}°)`:''}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:'  ·  no GPS fix'}`;
+  x.font='12px -apple-system,system-ui,sans-serif';let tw=x.measureText(info).width;if(tw+16>w){info=`P${pad2(ph.n)} · ${new Date(ph.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}${ph.head!=null?' · '+card(ph.head):''}`;tw=x.measureText(info).width}if(tw+16>w)info='';else{x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22)}x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
 }
 /* ---------- adjust a photo on its sheet: double-tap it, drag to move, drag the corner to resize ---------- */
-let adj=null,lastTap=null;
+let adj=null,lastTap=null;const adjT=new Map();
 function adjDraw(){clr(live,lx);if(!adj)return;const P=S.pages[pg],ph=photoOf(P);if(!ph)return;const r=photoRect(P,ph);
   lx.save();lx.setLineDash([8,6]);lx.strokeStyle='#1f4fbf';lx.lineWidth=2;lx.strokeRect(r.x-8,r.y-8,r.w+16,r.h+16);lx.setLineDash([]);
   lx.fillStyle='#1f4fbf';lx.beginPath();lx.arc(r.x+r.w+8,r.y+r.h+8,11,0,7);lx.fill();lx.strokeStyle='#fff';lx.lineWidth=2;lx.beginPath();lx.moveTo(r.x+r.w+3,r.y+r.h+13);lx.lineTo(r.x+r.w+13,r.y+r.h+3);lx.moveTo(r.x+r.w+8,r.y+r.h+13);lx.lineTo(r.x+r.w+13,r.y+r.h+8);lx.stroke();
-  lx.font='600 13px -apple-system,system-ui,sans-serif';const t='Drag to move · corner to resize · double-tap or tap outside when done';const tw=lx.measureText(t).width;
-  lx.fillStyle='#1b2228e0';lx.fillRect(r.x,Math.max(4,r.y-36),tw+16,22);lx.fillStyle='#fff';lx.fillText(t,r.x+8,Math.max(4,r.y-36)+15);lx.restore()}
+  lx.font='600 13px -apple-system,system-ui,sans-serif';const t='Drag to move · pinch or corner to size · tap outside when done';const tw=lx.measureText(t).width;
+  const hx=Math.max(8,Math.min(r.x,PW-tw-70)),hy=r.y-36<52?Math.min(PH-60,r.y+r.h+22):r.y-36;lx.fillStyle='#1b2228e0';lx.fillRect(hx,hy,tw+16,22);lx.fillStyle='#fff';lx.fillText(t,hx+8,hy+15);lx.restore()}
 function adjStart(){const P=S.pages[pg],ph=photoOf(P);if(!ph)return;const r=photoRect(P,ph);P.place={x:r.x,y:r.y,w:r.w};adj={};adjDraw()}
-function adjEnd(){adj=null;clr(live,lx);save()}
+function adjEnd(){adj=null;adjT.clear();clr(live,lx);save()}
 let MAPHITS=[];   // photo pins on the map sheet, for tap-to-open
 function drawMap(x){
   const live=x===gx;if(live)MAPHITS=[];
@@ -461,7 +463,10 @@ function endPinch(){
 }
 live.addEventListener('pointerdown',e=>{
   if(!S)return;closePop();e.preventDefault();
-  if(adj){const P=S.pages[pg],ph=photoOf(P),r=photoRect(P,ph),q=pt(e);
+  if(adj&&e.pointerType==='pen')adjEnd();         // Pencil always draws; fingers adjust
+  if(adj&&e.pointerType==='touch'&&adjT.size===1&&adj.id!=null){const P=S.pages[pg];adjT.set(e.pointerId,{x:e.clientX,y:e.clientY});cap(e);
+    const v=[...adjT.values()],r=photoRect(P,photoOf(P));adj={mode:'pinch',d0:Math.max(20,Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)),r0:{...P.place},c:[r.x+r.w/2,r.y+r.h/2],id:-1};return}
+  if(adj){const P=S.pages[pg],ph=photoOf(P),r=photoRect(P,ph),q=pt(e);if(e.pointerType==='touch'){adjT.clear();adjT.set(e.pointerId,{x:e.clientX,y:e.clientY})}
     if(Math.hypot(q[0]-(r.x+r.w+8),q[1]-(r.y+r.h+8))<26){adj={mode:'size',q0:q,r0:{...P.place},id:e.pointerId};cap(e);return}
     if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){const now=Date.now();if(adj.lastDown&&now-adj.lastDown<350){adjEnd();return}
       adj={mode:'move',q0:q,r0:{...P.place},id:e.pointerId,lastDown:now};cap(e);return}
@@ -474,9 +479,12 @@ live.addEventListener('pointerdown',e=>{
     if(pencilOnly){const sc=$('padScroll');pan={x:e.clientX,y:e.clientY,sl:sc.scrollLeft,st:sc.scrollTop};return}
   }else if(cur)cancelStroke();
   cap(e);
-  cur={tool,color,w:penW,pts:[pt(e).map(v=>+v.toFixed(1))],id:e.pointerId,pen:e.pointerType==='pen'};
+  cur={tool,color,w:penW,pts:[pt(e).map(v=>+v.toFixed(1))],id:e.pointerId,pen:e.pointerType==='pen',fing:e.pointerType==='touch',t0:Date.now()};
 });
 live.addEventListener('pointermove',e=>{
+  if(adj&&adj.mode==='pinch'&&adjT.has(e.pointerId)){adjT.set(e.pointerId,{x:e.clientX,y:e.clientY});const v=[...adjT.values()];if(v.length<2)return;
+    const P=S.pages[pg],ph=photoOf(P),ar=(ph.h||3)/(ph.w||4),sc=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)/adj.d0,w=Math.max(120,Math.min(PW*1.5,adj.r0.w*sc));
+    P.place={x:adj.c[0]-w/2,y:adj.c[1]-w*ar/2,w};drawGrid(gx);adjDraw();return}
   if(adj&&adj.id===e.pointerId){const P=S.pages[pg],ph=photoOf(P),q=pt(e),dx=q[0]-adj.q0[0],dy=q[1]-adj.q0[1],ar=(ph.h||3)/(ph.w||4);
     if(adj.mode==='move'){P.place.x=Math.min(PW-40,Math.max(40-P.place.w,adj.r0.x+dx));P.place.y=Math.min(PH-40,Math.max(-P.place.w*ar+40,adj.r0.y+dy))}
     else{P.place.w=Math.max(120,Math.min(PW*1.5,adj.r0.w+Math.max(dx,dy/ar)))}
@@ -491,13 +499,17 @@ live.addEventListener('pointermove',e=>{
   else{clr(live,lx);strokeOn(lx,cur)}
 });
 const endStroke=e=>{
+  if(adj&&adjT.has(e.pointerId)){adjT.delete(e.pointerId);if(adj.mode==='pinch'){if(!adjT.size){adj={};adjDraw();save()}return}}
   if(adj&&adj.id===e.pointerId){adj={lastDown:adj.lastDown};adjDraw();save();return}
   if(touches.has(e.pointerId)){touches.delete(e.pointerId);
     if(pan&&!touches.size&&zoom<=1.01){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(Math.abs(dx)>90&&Math.abs(dx)>2*Math.abs(dy)){pan=null;goPage(pg+(dx<0?1:-1));return}}
     if(pan&&!touches.size&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<8){const P=S.pages[pg],ph=photoOf(P),q=pt(e),now=Date.now();pan=null;
       if(ph){const r=photoRect(P,ph);if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){if(lastTap&&!lastTap.s&&now-lastTap.t<400&&lastTap.pg===pg){lastTap=null;adjStart()}else lastTap={t:now,x:q[0],y:q[1],s:null,pg}}}return}
     if(pinch&&touches.size<2)endPinch();if(!touches.size)pan=null}
-  if(!cur||e.pointerId!==cur.id)return;const s=cur;cur=null;delete s.id;delete s.pen;clr(live,lx);
+  if(!cur||e.pointerId!==cur.id)return;const s=cur;cur=null;const fing=s.fing,dt=Date.now()-s.t0;delete s.id;delete s.pen;delete s.fing;delete s.t0;clr(live,lx);
+  // quick one-finger flick left/right = next / previous sheet (the flick is not kept as ink)
+  {const a=s.pts[0],b=s.pts[s.pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1];
+   if(fing&&zoom<=1.01&&dt<380&&Math.abs(dx)>130&&Math.abs(dx)>2.5*Math.abs(dy)){if(s.tool==='er')redrawInk();goPage(pg+(dx<0?1:-1));return}}
   // double-tap on a photo = adjust it (the two taps are not kept as dots)
   {const P=S.pages[pg],ph=photoOf(P),a=s.pts[0],b=s.pts[s.pts.length-1];
    if(ph&&s.tool!=='er'&&s.pts.length<8&&Math.hypot(b[0]-a[0],b[1]-a[1])<6){const r=photoRect(P,ph),now=Date.now();
@@ -514,7 +526,7 @@ $('padScroll').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefaul
 const setTool=t=>{tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t))};
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{closePop();setTool(b.dataset.tool)});
 $('bUndo').onclick=()=>{closePop();if(!S)return;S.pages[pg].strokes.pop();redrawInk();save()};
-$('bPencil').onclick=()=>{closePop();pencilOnly=!pencilOnly;$('bPencil').classList.toggle('on',pencilOnly);toast(pencilOnly?'Pencil only: one finger moves the sheet, two fingers zoom':'Finger and Pencil both draw · two fingers zoom')};
+$('bPencil').onclick=()=>{closePop();pencilOnly=!pencilOnly;$('bPencil').classList.toggle('on',pencilOnly);toast(pencilOnly?'Pencil only: one finger moves the sheet, two fingers zoom':'Finger and Pencil both draw · quick finger flick changes sheets · two fingers zoom')};
 let popFor=null;
 function openPop(btn,html,cols,bind,cls){
   const p=$('pop');if(popFor===btn){closePop();return}popFor=btn;
@@ -660,7 +672,7 @@ async function addPhoto(blob,w,h,src){
   S.transcript.push({t,kind:'photo',photo:n,rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,gps:g,text:`PHOTO P${pad2(n)}${hd!=null?` · facing ${card(hd)} (${hd}°)`:''}${g?` · ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)} ±${g.acc} m`:''}`});renderLive();
   const at=insertSheet({id:uid(),kind:'photo',photo:id,t,gps:g,strokes:[],text:'',h:screenH()});
   pg=at;   // go straight to the new photo sheet so it can be marked up
-  save();counts();showPage();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · sheet ${at+1}`,1600);return at;
+  save();counts();showPage();adjStart();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · sheet ${at+1} · pinch to size it, Pencil to mark up`,2200);return at;
 }
 const thumbs=new Map();
 async function thumb(p){const k=p.orig;const key=k+':'+(p.mv||0);if(thumbs.has(key))return thumbs.get(key);const b=await getBlob(k);const u=b?URL.createObjectURL(b):'';thumbs.set(key,u);return u}
@@ -817,7 +829,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.3';
+const APP_VERSION='2.4';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
