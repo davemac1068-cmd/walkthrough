@@ -363,7 +363,9 @@ function drawPhoto(x,P){
   const info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}${ph.head!=null?`  ·  facing ${card(ph.head)} (${ph.head}°)`:''}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:'  ·  no GPS fix'}`;
   x.font='12px -apple-system,system-ui,sans-serif';const tw=x.measureText(info).width;x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22);x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
 }
+let MAPHITS=[];   // photo pins on the map sheet, for tap-to-open
 function drawMap(x){
+  const live=x===gx;if(live)MAPHITS=[];
   const L=70,T=76,R=70,B=50,aw=PW-L-R,ah=PH-T-B;
   const pts=S.track.map(p=>({lat:p.lat,lon:p.lon}));
   const pins=S.photos.filter(p=>p.gps),flags=S.marks.filter(m=>m.gps);
@@ -385,6 +387,7 @@ function drawMap(x){
     x.font='12px -apple-system,system-ui,sans-serif';x.fillStyle='#7a3d08';x.fillText(m.label,a+16,b-14)}
   for(const p of pins){const [a,b]=M(p.gps);
     if(p.head!=null){const r=(p.head-90)*Math.PI/180;x.save();x.translate(a,b);x.rotate(r);x.fillStyle='#1f4fbf55';x.beginPath();x.moveTo(0,0);x.arc(0,0,34,-.45,.45);x.closePath();x.fill();x.fillStyle='#1f4fbf';x.beginPath();x.moveTo(36,0);x.lineTo(26,-5);x.lineTo(26,5);x.fill();x.restore()}
+    if(live)MAPHITS.push({x:a,y:b,id:p.id});
     x.fillStyle='#fff';x.strokeStyle='#1f4fbf';x.lineWidth=2.5;x.beginPath();x.arc(a,b,12,0,7);x.fill();x.stroke();
     x.fillStyle='#1f4fbf';x.font='800 12px -apple-system,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(p.n),a,b+.5);x.textAlign='left';x.textBaseline='alphabetic';
     x.font='600 11px -apple-system,system-ui,sans-serif';x.fillText('P'+pad2(p.n)+(p.head!=null?' '+card(p.head):''),a+15,b-8)}
@@ -459,7 +462,10 @@ live.addEventListener('pointermove',e=>{
 });
 const endStroke=e=>{
   if(touches.has(e.pointerId)){touches.delete(e.pointerId);if(pinch&&touches.size<2)endPinch();if(!touches.size)pan=null}
-  if(!cur||e.pointerId!==cur.id)return;const s=cur;cur=null;delete s.id;delete s.pen;clr(live,lx);if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save()};
+  if(!cur||e.pointerId!==cur.id)return;const s=cur;cur=null;delete s.id;delete s.pen;clr(live,lx);
+  if(kindOf(S.pages[pg])==='map'&&MAPHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=MAPHITS.find(m=>Math.hypot(m.x-a[0],m.y-a[1])<24||(a[0]>m.x+10&&a[0]<m.x+60&&Math.abs(a[1]-(m.y-8))<12));
+      if(h){if(s.tool==='er')redrawInk();const i=S.pages.findIndex(q=>q.photo===h.id);if(i>=0){goPage(i);const ph=S.photos.find(f=>f.id===h.id);toast(`Photo P${pad2(ph.n)}`,900)}return}}}if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save()};
 live.addEventListener('pointerup',endStroke);live.addEventListener('pointercancel',endStroke);
 $('padScroll').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.01))},{passive:false});
 
@@ -766,7 +772,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.1';
+const APP_VERSION='2.2';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
