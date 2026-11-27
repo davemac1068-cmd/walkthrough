@@ -31,6 +31,7 @@
 - 1.0–1.5: split screen → desk mode → full-screen sheet, logo, pinch zoom, rotation, two thin strips.
 - 1.6: offline install (service worker, manifest, gear icon); Netlify hosting.
 - 1.7: renamed "Walkthrough · powered by Mind Palace".
+- 2.1: isometric engineering grid (vertical + ±30° lines, equilateral triangles, centred and symmetrical), off-white sheet with grey-teal lines, like the McNewell iso pad.
 - 2.0: renamed Site Walk; Site Walk · powered by Mind Palace badge top right with the sheet tag, Midwest Process logo row bottom left; the camera shutter is the mark (time, GPS and compass facing stamped on the photo sheet, numbered pin with a facing wedge on the map, photo line in the transcript) and goes straight to the new photo sheet; Mark button removed; Map button on the capture strip; mic = live transcript panel (tap a line to flag it for follow-up; flags go in the briefing); photos live only in the sheets PDF (no separate photo files).
 - 1.9: 45° diamond grid; every photo is its own sheet (P01, P02…) marked up with the same pen; ◀ ▶ on the strip step through all sheets; walk map sheet (GPS path, numbered photo pins, mark flags, north arrow, scale bar); every sheet numbered; export = one 'Walk sheets.pdf' plus original photos, transcript and briefing. The separate photo-markup screen is gone.
 - 1.8: no start page (opens straight onto the notepad, walks named by date/time); the export is a Claude briefing (`START HERE - briefing for Claude.md` plus full transcript); ☰ lists saved walks with ＋ New walk.

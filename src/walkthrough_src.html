@@ -18,7 +18,7 @@
    PICTURE: the sheet itself, edge to edge; everything else floats small over it
    COLOUR and TYPE: pad green grid, MWP blue #005ad6 / #2f6fd0, record red, slate floating chrome; system UI font
    LAYOUT: full-screen sheet / thin tool strip on one side / small top-right actions / round camera button bottom-right */
-:root{--bg:#1b2228;--bar:#232c33;--ink:#eef2f4;--mut:#9aa8b2;--blue:#2f6fd0;--red:#d93a2f;--pad:#eef6ea;--line:#33404a;--glass:#1b2228e8}
+:root{--bg:#1b2228;--bar:#232c33;--ink:#eef2f4;--mut:#9aa8b2;--blue:#2f6fd0;--red:#d93a2f;--pad:#f7f9f8;--line:#33404a;--glass:#1b2228e8}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#26302b;color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:#2e3a43;border:1px solid #3d4b55;border-radius:10px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
@@ -306,14 +306,18 @@ function photoImg(ph,redraw){
 const waitImg=ph=>new Promise(res=>{const i=photoImg(ph);if(i)return res(i);const im=IMG.get(ph.id);let n=0;const t=setInterval(()=>{if(im.complete&&im.naturalWidth||++n>100){clearInterval(t);res(im.naturalWidth?im:null)}},50)});
 function drawGrid(x){
   const P=S?S.pages[pg]:null;
-  x.fillStyle='#eef6ea';x.fillRect(0,0,PW,PH);
-  // 45° engineering grid (diamond), every 5th line heavier
-  const st=PW/36;x.save();
-  for(let i=-Math.ceil(PH/st);i*st<=PW+1;i++){const c=i*st,maj=((i%5)+5)%5===0;x.strokeStyle=maj?'#a9cc9b':'#cfe2c6';x.lineWidth=maj?1.1:.6;
-    x.beginPath();x.moveTo(c,0);x.lineTo(c+PH,PH);x.stroke()}
-  for(let i=0;(i-Math.ceil(PH/st))*st<=PW+1;i++){const c=i*st,maj=i%5===0;x.strokeStyle=maj?'#a9cc9b':'#cfe2c6';x.lineWidth=maj?1.1:.6;
-    x.beginPath();x.moveTo(c,0);x.lineTo(c-PH,PH);x.stroke()}
-  x.restore();
+  x.fillStyle='#f7f9f8';x.fillRect(0,0,PW,PH);
+  // Isometric engineering grid (like the McNewell iso pad): vertical lines + lines at ±30°, equal spacing,
+  // so every cell is an equilateral triangle. Anchored on the sheet centre so it is symmetrical.
+  const g=PW/60,cx0=PW/2,cy0=PH/2,k30=Math.tan(Math.PI/6),dy=g/Math.cos(Math.PI/6);
+  x.save();x.strokeStyle='#b4cbc6';x.lineWidth=.55;x.lineCap='butt';x.beginPath();
+  for(let i=-Math.ceil(cx0/g);cx0+i*g<=PW+.5;i++){const X=cx0+i*g;x.moveTo(X,0);x.lineTo(X,PH)}
+  // ±30° families: through (cx0, cy0 + k*dy), slope ∓tan30 in screen coords
+  const reach=PH+PW*k30,kmin=-Math.ceil((cy0+PW*k30)/dy),kmax=Math.ceil((PH-cy0+PW*k30)/dy);
+  for(let k=kmin;k<=kmax;k++){const y0=cy0+k*dy;
+    x.moveTo(0,y0+cx0*k30);x.lineTo(PW,y0-(PW-cx0)*k30);   // rising to the right (30°)
+    x.moveTo(0,y0-cx0*k30);x.lineTo(PW,y0+(PW-cx0)*k30)}   // falling to the right (−30°)
+  x.stroke();x.restore();
   if(kindOf(P)==='photo')drawPhoto(x,P);
   if(kindOf(P)==='map')drawMap(x);
   if(S)drawFrame(x,P);
@@ -328,7 +332,7 @@ function drawFrame(x,P){
   x.font='600 13px -apple-system,system-ui,sans-serif';const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
   x.font='12px -apple-system,system-ui,sans-serif';const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo '+tag:k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
   x.font='600 13px -apple-system,system-ui,sans-serif';const w1=x.measureText(t1).width;x.font='12px -apple-system,system-ui,sans-serif';const w2=x.measureText(t2).width;
-  x.fillStyle='#eef6eaee';x.fillRect(8,y-4,lw+w1+w2+70,lh+8);
+  x.fillStyle='#f7f9f8ee';x.fillRect(8,y-4,lw+w1+w2+70,lh+8);
   if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,14,y,lw,lh);
   x.fillStyle='#3e5a37';x.font='600 13px -apple-system,system-ui,sans-serif';x.fillText(t1,lw+28,y+lh/2);
   x.fillStyle='#a9cc9b';x.fillRect(lw+38+w1,y+3,1.5,lh-6);
@@ -338,8 +342,8 @@ function drawFrame(x,P){
   const bw=232+tw,bh=52,bx=PW-bw-12,by=10;
   x.shadowColor='#0005';x.shadowBlur=8;x.shadowOffsetY=2;x.fillStyle='#1b2228';rr(x,bx,by,bw,bh,12);x.fill();x.shadowColor='transparent';
   // icon: dotted footsteps winding to a map pin on a mini grid
-  const ix=bx+10,iy=by+8,is=36;x.save();rr(x,ix,iy,is,is,8);x.clip();x.fillStyle='#eef6ea';x.fillRect(ix,iy,is,is);
-  x.strokeStyle='#bcd8b0';x.lineWidth=.8;for(let i=-4;i<8;i++){x.beginPath();x.moveTo(ix+i*7,iy);x.lineTo(ix+i*7+is,iy+is);x.stroke();x.beginPath();x.moveTo(ix+i*7,iy);x.lineTo(ix+i*7-is,iy+is);x.stroke()}
+  const ix=bx+10,iy=by+8,is=36;x.save();rr(x,ix,iy,is,is,8);x.clip();x.fillStyle='#f7f9f8';x.fillRect(ix,iy,is,is);
+  x.strokeStyle='#b4cbc6';x.lineWidth=.8;x.beginPath();for(let i=0;i<=6;i++){x.moveTo(ix+i*6,iy);x.lineTo(ix+i*6,iy+is)}for(let k=-8;k<=8;k++){const yy=iy+is/2+k*6.93;x.moveTo(ix,yy+is/2*.577);x.lineTo(ix+is,yy-is/2*.577);x.moveTo(ix,yy-is/2*.577);x.lineTo(ix+is,yy+is/2*.577)}x.stroke();
   x.fillStyle='#1f4fbf';[[5,31],[10,27],[13,22],[11,17],[15,13]].forEach(([a,b])=>{x.beginPath();x.ellipse(ix+a,iy+b,1.6,2.4,.5,0,7);x.fill()});
   const px=ix+25,py=iy+15;x.fillStyle='#d93a2f';x.beginPath();x.arc(px,py-3,6.5,Math.PI*.85,Math.PI*.15);x.lineTo(px,py+10);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(px,py-3,2.4,0,7);x.fill();x.restore();
   x.fillStyle='#fff';x.font='800 21px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',bx+56,by+21);
@@ -762,7 +766,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.0';
+const APP_VERSION='2.1';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
