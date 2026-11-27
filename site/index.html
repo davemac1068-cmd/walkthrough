@@ -125,7 +125,9 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <button id="bPencil" aria-label="Pencil only (fingers move the sheet)"><svg class="i" viewBox="0 0 24 24"><path d="M5 19l2-.5L17 8.5 15.5 7 5.5 17z"/><path d="M14 20h6M17 17v6" stroke-width="1.6"/></svg></button>
   <hr>
   <button id="bZoom" aria-label="Zoom"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M8 10h4M10 8v4"/></svg></button>
-  <button id="bPages" aria-label="Pages"><b id="pgNum" style="font-size:12px">1</b><br><span id="pgOf">/1</span></button>
+  <button id="bPrev" aria-label="Previous sheet"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="bPages" aria-label="Sheets"><b id="pgNum" style="font-size:12px">1</b><br><span id="pgOf">/1</span></button>
+  <button id="bNext" aria-label="Next sheet"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button id="bNotes" aria-label="Typed notes"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M8 14h8"/></svg></button>
   <button id="bSide" aria-label="Swap strips left and right"><svg class="i" viewBox="0 0 24 24"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg></button>
 </nav>
@@ -186,20 +188,6 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   </div>
 </div>
 
-<div class="modal hide" id="mk">
-  <div class="tools">
-    <button data-mt="pen" class="on">Pen</button><button data-mt="arrow">Arrow</button><button data-mt="box">Box</button><button data-mt="text">Text</button>
-    <span id="mkSw"></span>
-    <button id="mkUndo">Undo</button>
-    <span style="flex:1"></span>
-    <button id="mkDel">Delete photo</button>
-    <button id="mkCancel">Close</button>
-    <button id="mkSave" class="on">Save markup</button>
-  </div>
-  <div id="mkStage"><canvas id="mkCanvas"></canvas></div>
-  <div class="tools"><input id="mkCap" placeholder="Caption (e.g. TP1 – existing 2&quot; ferrule at tank outlet)" style="flex:1"><span class="chip" id="mkInfo"></span></div>
-</div>
-
 <div class="modal hide" id="dlg"><form class="card" id="dlgForm" style="width:min(460px,92vw)">
   <h2 id="dlgT" style="margin-top:0"></h2><p id="dlgP"></p>
   <input id="dlgIn" style="width:100%;margin-bottom:12px" autocomplete="off">
@@ -257,7 +245,7 @@ function startGps(){
     const c=p.coords;fix={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,t:p.timestamp};
     $('gpsTxt').textContent=`${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} ±${Math.round(c.accuracy)} m`;$('gDot').className='gdot '+(c.accuracy<=25?'ok':'weak');
     if(!S)return;const tr=S.track,l=tr[tr.length-1];
-    if(!l||p.timestamp-l.t>15000||dist(l,fix)>2){tr.push({t:p.timestamp,lat:+c.latitude.toFixed(7),lon:+c.longitude.toFixed(7),acc:Math.round(c.accuracy),alt:c.altitude});save();if(curTab==='marks')renderMarks()}
+    if(!l||p.timestamp-l.t>15000||dist(l,fix)>2){tr.push({t:p.timestamp,lat:+c.latitude.toFixed(7),lon:+c.longitude.toFixed(7),acc:Math.round(c.accuracy),alt:c.altitude});save();if(curTab==='marks')renderMarks();if(kindOf(S.pages[pg])==='map')drawGrid(gx)}
   },e=>{$('gpsTxt').textContent=FRAMED?'off in preview':e.code===1?'blocked':'no fix';$('gDot').className='gdot'},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
 function dist(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
@@ -274,7 +262,7 @@ function sizePage(){
   if(!S)return;const sc=$('padScroll'),aw=sc.clientWidth,ah=sc.clientHeight;if(aw<50||ah<50)return;
   const P=S.pages[pg];
   // a blank page turns with the iPad; a page with ink keeps the shape it was drawn on
-  if(!P.strokes.length&&!P.text){const nh=screenH();if(Math.abs((P.h||0)-nh)>4){P.h=nh;save()}}
+  if(kindOf(P)!=='photo'&&!P.strokes.length&&!P.text){const nh=screenH();if(Math.abs((P.h||0)-nh)>4){P.h=nh;save()}}
   PH=P.h||1294;
   const fitW=Math.min(aw,ah*PW/PH),w=Math.round(fitW*zoom),h=Math.round(w*PH/PW);
   pageEl.style.width=w+'px';pageEl.style.height=h+'px';
@@ -283,21 +271,85 @@ function sizePage(){
   for(const x of [gx,ix,lx])x.setTransform(grid.width/PW,0,0,grid.width/PW,0,0);
   drawGrid(gx);redrawInk();
 }
+const kindOf=p=>p&&p.kind||'note';
+const photoOf=p=>p&&p.kind==='photo'?S.photos.find(f=>f.id===p.photo):null;
+const IMG=new Map();   // photo id -> loaded Image
+function photoImg(ph,redraw){
+  if(IMG.has(ph.id)){const i=IMG.get(ph.id);return i.complete&&i.naturalWidth?i:null}
+  const i=new Image();IMG.set(ph.id,i);
+  getBlob(ph.orig).then(b=>{if(!b)return;i.onload=()=>{if(redraw&&S&&photoOf(S.pages[pg])===ph)drawGrid(gx)};i.src=URL.createObjectURL(b)});
+  return null;
+}
+const waitImg=ph=>new Promise(res=>{const i=photoImg(ph);if(i)return res(i);const im=IMG.get(ph.id);let n=0;const t=setInterval(()=>{if(im.complete&&im.naturalWidth||++n>100){clearInterval(t);res(im.naturalWidth?im:null)}},50)});
 function drawGrid(x){
+  const P=S?S.pages[pg]:null;
   x.fillStyle='#eef6ea';x.fillRect(0,0,PW,PH);
-  const step=PW/50;
-  for(let i=0;i*step<=PH+1;i++){x.strokeStyle=i%5?'#cfe2c6':'#a9cc9b';x.lineWidth=i%5?.6:1.1;x.beginPath();x.moveTo(0,i*step);x.lineTo(PW,i*step);x.stroke()}
-  for(let i=0;i*step<=PW+1;i++){x.strokeStyle=i%5?'#cfe2c6':'#a9cc9b';x.lineWidth=i%5?.6:1.1;x.beginPath();x.moveTo(i*step,0);x.lineTo(i*step,PH);x.stroke()}
-  // title strip: logo upper left, project after it, page + date bottom right
+  // 45° engineering grid (diamond), every 5th line heavier
+  const st=PW/36;x.save();
+  for(let i=-Math.ceil(PH/st);i*st<=PW+1;i++){const c=i*st,maj=((i%5)+5)%5===0;x.strokeStyle=maj?'#a9cc9b':'#cfe2c6';x.lineWidth=maj?1.1:.6;
+    x.beginPath();x.moveTo(c,0);x.lineTo(c+PH,PH);x.stroke()}
+  for(let i=0;(i-Math.ceil(PH/st))*st<=PW+1;i++){const c=i*st,maj=i%5===0;x.strokeStyle=maj?'#a9cc9b':'#cfe2c6';x.lineWidth=maj?1.1:.6;
+    x.beginPath();x.moveTo(c,0);x.lineTo(c-PH,PH);x.stroke()}
+  x.restore();
+  if(kindOf(P)==='photo')drawPhoto(x,P);
+  if(kindOf(P)==='map')drawMap(x);
+  // title strip: logo upper left, walk name after it
   const lh=28,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight);
   x.fillStyle='#eef6ea';x.fillRect(10,8,lw+12,lh+8);
   if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,16,12,lw,lh);
   x.fillStyle='#3e5a37';x.font='600 14px -apple-system,system-ui,sans-serif';x.textBaseline='middle';
-  if(S){const p=S.pages[pg];
+  if(S){
     {const t=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);const tw=x.measureText(t).width;x.fillStyle='#eef6ea';x.fillRect(lw+30,12,tw+12,lh);x.fillStyle='#3e5a37';x.fillText(t,lw+36,12+lh/2)}
-    x.font='13px -apple-system,system-ui,sans-serif';const t2=`Page ${pg+1}  ·  ${p?new Date(p.t).toLocaleString():''}`;const tw2=x.measureText(t2).width;
-    x.fillStyle='#eef6ea';x.fillRect(8,PH-26,tw2+14,20);x.fillStyle='#5b7a52';x.fillText(t2,15,PH-16)}
+    // sheet number on every sheet (bottom left) + big tag top right
+    const n=pg+1,N=S.pages.length,ph=photoOf(P),k=kindOf(P);
+    const tag=k==='photo'&&ph?`P${pad2(ph.n)}`:k==='map'?'MAP':`S${pad2(n)}`;
+    x.font='13px -apple-system,system-ui,sans-serif';const t2=`Sheet ${n} of ${N}  ·  ${k==='photo'?'Photo '+tag:k==='map'?'Walk map':'Notes'}  ·  ${P?new Date(P.t).toLocaleString():''}`;const tw2=x.measureText(t2).width;
+    x.fillStyle='#eef6ea';x.fillRect(8,PH-26,tw2+14,20);x.fillStyle='#5b7a52';x.fillText(t2,15,PH-16);
+    x.font='800 22px -apple-system,system-ui,sans-serif';const tw3=x.measureText(tag).width;
+    x.fillStyle=k==='photo'?'#1f4fbf':k==='map'?'#18803a':'#3e5a37';x.fillRect(PW-tw3-34,10,tw3+24,34);x.fillStyle='#fff';x.textAlign='right';x.fillText(tag,PW-22,28);x.textAlign='left';
+  }
   x.textBaseline='alphabetic';
+}
+function drawPhoto(x,P){
+  const ph=photoOf(P);if(!ph)return;const im=photoImg(ph,true);
+  const L=60,T=54,R=60,B=40,aw=PW-L-R,ah=PH-T-B;
+  const iw=ph.w||4,ih=ph.h||3,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc,x0=L+(aw-w)/2,y0=T+(ah-h)/2;
+  x.save();x.shadowColor='#0004';x.shadowBlur=10;x.fillStyle='#fff';x.fillRect(x0-6,y0-6,w+12,h+12);x.restore();
+  if(im)x.drawImage(im,x0,y0,w,h);else{x.fillStyle='#d9e3d4';x.fillRect(x0,y0,w,h);x.fillStyle='#5b7a52';x.font='16px -apple-system,system-ui,sans-serif';x.fillText('Loading photo…',x0+16,y0+28)}
+  const info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:''}`;
+  x.font='12px -apple-system,system-ui,sans-serif';const tw=x.measureText(info).width;x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22);x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
+}
+function drawMap(x){
+  const L=70,T=60,R=70,B=50,aw=PW-L-R,ah=PH-T-B;
+  const pts=S.track.map(p=>({lat:p.lat,lon:p.lon}));
+  const pins=S.photos.filter(p=>p.gps),flags=S.marks.filter(m=>m.gps);
+  const all=[...pts,...pins.map(p=>p.gps),...flags.map(m=>m.gps)];
+  x.save();x.fillStyle='#ffffffb0';x.fillRect(L-10,T-10,aw+20,ah+20);x.strokeStyle='#a9cc9b';x.strokeRect(L-10,T-10,aw+20,ah+20);
+  x.fillStyle='#3e5a37';x.font='700 16px -apple-system,system-ui,sans-serif';x.fillText('Walk map',L,T+8);
+  if(!all.length){x.font='15px -apple-system,system-ui,sans-serif';x.textAlign='center';x.fillText('Your path draws here as GPS tracks you. No GPS fix yet.',PW/2,PH/2);x.textAlign='left';x.restore();return}
+  const lat0=all.reduce((a,p)=>a+p.lat,0)/all.length,lon0=all.reduce((a,p)=>a+p.lon,0)/all.length,ky=111320,kx=111320*Math.cos(lat0*Math.PI/180);
+  const xy=p=>[(p.lon-lon0)*kx,-(p.lat-lat0)*ky];
+  const P2=all.map(xy);let x1=Math.min(...P2.map(p=>p[0])),x2=Math.max(...P2.map(p=>p[0])),y1=Math.min(...P2.map(p=>p[1])),y2=Math.max(...P2.map(p=>p[1]));
+  const span=Math.max(x2-x1,y2-y1,20);const cx=(x1+x2)/2,cy=(y1+y2)/2;const sc=Math.min((aw-80)/Math.max(x2-x1,20),(ah-80)/Math.max(y2-y1,20),(Math.min(aw,ah)-80)/span*2);
+  const M=p=>{const [a,b]=xy(p);return[L+aw/2+(a-cx)*sc,T+ah/2+(b-cy)*sc]};
+  // accuracy halo + path
+  if(pts.length){x.strokeStyle='#1f4fbf';x.lineWidth=3;x.lineJoin='round';x.lineCap='round';x.beginPath();pts.forEach((p,i)=>{const [a,b]=M(p);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke();
+    const [sa,sb]=M(pts[0]),[ea,eb]=M(pts[pts.length-1]);
+    x.fillStyle='#18803a';x.beginPath();x.arc(sa,sb,7,0,7);x.fill();x.fillStyle='#d02a20';x.beginPath();x.arc(ea,eb,7,0,7);x.fill();
+    x.font='600 12px -apple-system,system-ui,sans-serif';x.fillStyle='#18803a';x.fillText('Start',sa+10,sb+4);x.fillStyle='#d02a20';x.fillText(pts.length>1?'Last fix':'',ea-22,eb+24)}
+  for(const m of flags){const [a,b]=M(m.gps);x.strokeStyle='#e07b1a';x.fillStyle='#e07b1a';x.lineWidth=2;x.beginPath();x.moveTo(a,b);x.lineTo(a,b-22);x.stroke();x.beginPath();x.moveTo(a,b-22);x.lineTo(a+14,b-17);x.lineTo(a,b-12);x.fill();
+    x.font='12px -apple-system,system-ui,sans-serif';x.fillStyle='#7a3d08';x.fillText(m.label,a+16,b-14)}
+  for(const p of pins){const [a,b]=M(p.gps);x.fillStyle='#fff';x.strokeStyle='#1f4fbf';x.lineWidth=2.5;x.beginPath();x.arc(a,b,12,0,7);x.fill();x.stroke();
+    x.fillStyle='#1f4fbf';x.font='800 12px -apple-system,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(p.n),a,b+.5);x.textAlign='left';x.textBaseline='alphabetic';
+    x.font='600 11px -apple-system,system-ui,sans-serif';x.fillText('P'+pad2(p.n),a+15,b-8)}
+  // north arrow + scale bar
+  const nx=L+aw-30,ny=T+30;x.fillStyle='#3e5a37';x.beginPath();x.moveTo(nx,ny-18);x.lineTo(nx+8,ny+6);x.lineTo(nx,ny);x.lineTo(nx-8,ny+6);x.fill();x.font='700 13px -apple-system,system-ui,sans-serif';x.textAlign='center';x.fillText('N',nx,ny+22);x.textAlign='left';
+  const want=aw/5/sc,mag=10**Math.floor(Math.log10(want)),nice=[1,2,5,10].map(k=>k*mag).filter(v=>v<=want*1.5).pop()||mag,len=nice*sc;
+  const bx=L+10,by=T+ah-14;x.strokeStyle='#3e5a37';x.lineWidth=2;x.beginPath();x.moveTo(bx,by-6);x.lineTo(bx,by);x.lineTo(bx+len,by);x.lineTo(bx+len,by-6);x.stroke();
+  x.font='12px -apple-system,system-ui,sans-serif';x.fillText(`${nice>=1?nice:nice.toFixed(1)} m  (${Math.round(nice*3.281)} ft)`,bx+len+8,by);
+  const acc=S.track.length?Math.round(S.track.reduce((a,p)=>a+(p.acc||0),0)/S.track.length):null;
+  x.fillStyle='#5b7a52';x.fillText(`${S.track.length} GPS points${acc!==null?` · typical accuracy ±${acc} m`:''} · ${pins.length} photo pins · ${flags.length} marks`,L,T+26);
+  x.restore();
 }
 LOGO.onload=()=>{if(S)drawGrid(gx)};
 function strokeOn(x,s,from=0){
@@ -383,22 +435,41 @@ function closePop(){$('pop').classList.add('hide');popFor=null}
 $('bColor').onclick=()=>openPop($('bColor'),COLORS.map(c=>`<button class="sw${c===color?' on':''}" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join(''),3,p=>p.onclick=e=>{const b=e.target.closest('.sw');if(!b)return;color=b.dataset.c;$('colDot').style.background=color;if(tool!=='pen'&&tool!=='hi')setTool('pen');closePop()});
 $('bWidth').onclick=()=>openPop($('bWidth'),WIDTHS.map(([w,n,h])=>`<button data-w="${w}" class="${w===penW?'on':''}" style="min-width:110px;display:flex;gap:10px;align-items:center"><span class="wl" style="height:${h}px;margin:0"></span>${n}</button>`).join(''),1,p=>p.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;penW=+b.dataset.w;$('wDot').style.height=WIDTHS.find(x=>x[0]===penW)[2]+'px';closePop()});
 $('bZoom').onclick=()=>openPop($('bZoom'),`<button data-z="out" style="font-size:22px">−</button><button data-z="fit">${zoom===1?'Fit':Math.round(zoom*100)+'%'}</button><button data-z="in" style="font-size:22px">＋</button>`,3,p=>p.onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;setZoom(z==='in'?zoom*1.4:z==='out'?zoom/1.4:1);p.querySelector('[data-z=fit]').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%'});
-$('bPages').onclick=()=>openPop($('bPages'),`<button data-p="prev">◀ Prev</button><button data-p="next">Next ▶</button><button data-p="new" class="on" style="grid-column:1/3">＋ New page</button>`,2,p=>p.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;if(a==='prev'&&pg>0){pg--;showPage()}else if(a==='next'&&pg<S.pages.length-1){pg++;showPage()}else if(a==='new'){newPage();closePop()}});
+const goPage=i=>{if(!S)return;pg=Math.max(0,Math.min(S.pages.length-1,i));closePop();showPage()};
+$('bPrev').onclick=()=>goPage(pg-1);$('bNext').onclick=()=>goPage(pg+1);
+$('bPages').onclick=()=>{const k=kindOf(S.pages[pg]);const nPh=S.pages.filter(p=>kindOf(p)==='photo').length;
+  openPop($('bPages'),`<button data-p="new" class="on">＋ New notes sheet</button><button data-p="photo"${nPh?'':' disabled'}>Next photo ▶</button><button data-p="map">Walk map</button><button data-p="first">First sheet</button>${k==='map'?'':'<button data-p="del" style="color:#ff8a80">Delete this sheet</button>'}`,1,p=>p.onclick=async e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;closePop();
+    if(a==='new')newPage();else if(a==='map')goPage(S.pages.findIndex(q=>kindOf(q)==='map'));else if(a==='first')goPage(0);
+    else if(a==='photo'){const L=S.pages.map((q,i)=>[q,i]).filter(([q])=>kindOf(q)==='photo').map(([,i])=>i);goPage(L.find(i=>i>pg)??L[0])}
+    else if(a==='del')delSheet()})};
+async function delSheet(){const P=S.pages[pg],ph=photoOf(P);
+  if(S.pages.filter(q=>kindOf(q)!=='map').length<=1&&!ph){toast('A walk keeps at least one notes sheet');return}
+  if(!await sure(`Delete sheet ${pg+1}${ph?` (photo P${pad2(ph.n)})`:''}?`,ph?'The photo and everything drawn on it are removed from this iPad. This can’t be undone.':'Everything drawn on this sheet is removed. This can’t be undone.'))return;
+  if(ph){await delBlob(ph.orig);if(ph.markup)await delBlob(ph.markup);S.photos=S.photos.filter(f=>f!==ph)}
+  S.pages.splice(pg,1);pg=Math.min(pg,S.pages.length-1);save();showPage();renderPhotos();counts()}
+const mapIdx=()=>S.pages.findIndex(q=>kindOf(q)==='map');
+const insertSheet=q=>{const m=mapIdx();const i=m<0?S.pages.length:m;S.pages.splice(i,0,q);return i};
+function ensureSheets(s){
+  for(const p of s.pages)if(!p.kind)p.kind='note';
+  for(const ph of s.photos)if(!s.pages.some(p=>p.photo===ph.id)){const m=s.pages.findIndex(q=>q.kind==='map');const q={id:uid(),kind:'photo',photo:ph.id,t:ph.t,gps:ph.gps,strokes:[],text:ph.caption||'',h:screenH()};m<0?s.pages.push(q):s.pages.splice(m,0,q)}
+  if(!s.pages.some(p=>p.kind==='map'))s.pages.push({id:uid(),kind:'map',t:Date.now(),strokes:[],text:'',h:screenH()});
+}
 $('bNotes').onclick=()=>{closePop();const n=$('notes');n.classList.toggle('hide');$('bNotes').classList.toggle('on',!n.classList.contains('hide'));if(!n.classList.contains('hide'))$('typed').focus()};
 $('bNotesX').onclick=()=>{$('notes').classList.add('hide');$('bNotes').classList.remove('on')};
 const setSide=r=>{document.body.classList.toggle('swap',r);pref('side',r?'r':'l');placePv()};
 $('bSide').onclick=()=>{closePop();setSide(!document.body.classList.contains('swap'))};
 setSide(pref('side')==='r');
 const setZoom=z=>{const sc=$('padScroll');const cx=(sc.scrollLeft+sc.clientWidth/2)/Math.max(1,sc.scrollWidth),cy=(sc.scrollTop+sc.clientHeight/2)/Math.max(1,sc.scrollHeight);zoom=Math.min(4,Math.max(1,z));sizePage();sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2;sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2};
-const newPage=()=>{S.pages.push({id:uid(),t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});pg=S.pages.length-1;showPage();save();toast(`Page ${pg+1}`,900)};
-function showPage(){$('pgNum').textContent=pg+1;$('pgOf').textContent='/'+S.pages.length;$('typed').value=S.pages[pg].text||'';$('notesT').textContent=`Typed notes · page ${pg+1}`;zoom=1;sizePage();counts()}
+const newPage=()=>{pg=insertSheet({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});showPage();save();toast(`Sheet ${pg+1}`,900)};
+function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':pg+1;$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
 $('typed').oninput=()=>{S.pages[pg].text=$('typed').value;save()};
-function pagePng(p){
-  const c=document.createElement('canvas');c.width=PW*2;c.height=(p.h||1294)*2;const x=c.getContext('2d');x.scale(2,2);
-  const keep=pg,kh=PH;pg=S.pages.indexOf(p);PH=p.h||1294;drawGrid(x);pg=keep;
-  const ic=document.createElement('canvas');ic.width=c.width;ic.height=c.height;const y=ic.getContext('2d');y.scale(2,2);
-  for(const s of p.strokes)strokeOn(y,s);x.setTransform(1,0,0,1,0,0);x.drawImage(ic,0,0);PH=kh;
-  return new Promise(r=>c.toBlob(r,'image/png'));
+async function sheetCanvas(p,scale=2){
+  const ph=photoOf(p);if(ph)await waitImg(ph);
+  const c=document.createElement('canvas');c.width=PW*scale;c.height=(p.h||1294)*scale;const x=c.getContext('2d');x.scale(scale,scale);
+  const keep=pg,kh=PH;pg=S.pages.indexOf(p);PH=p.h||1294;drawGrid(x);
+  const ic=document.createElement('canvas');ic.width=c.width;ic.height=c.height;const y=ic.getContext('2d');y.scale(scale,scale);
+  for(const s of p.strokes)strokeOn(y,s);x.setTransform(1,0,0,1,0,0);x.drawImage(ic,0,0);pg=keep;PH=kh;
+  return c;
 }
 
 /* ---------- camera: small preview beside the capture strip ---------- */
@@ -475,66 +546,24 @@ $('bShot').onclick=async()=>{
 };
 $('bLib').onclick=$('bLib2').onclick=()=>$('fLib').click();
 $('bGps').onclick=()=>{startGps();toast(fix?`GPS ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)} ±${Math.round(fix.acc)} m`:FRAMED?'GPS is off in this preview':'Waiting for a GPS fix…',2500)};
-$('fLib').onchange=async()=>{for(const f of $('fLib').files){const im=await loadImg(f);await addPhoto(f,im.naturalWidth,im.naturalHeight,'library')}$('fLib').value='';openDrawer('photos')};
+$('fLib').onchange=async()=>{let first=null;for(const f of $('fLib').files){const im=await loadImg(f);const at=await addPhoto(f,im.naturalWidth,im.naturalHeight,'library');if(first===null)first=at}$('fLib').value='';if(first!==null)goPage(first)};
 const loadImg=b=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(b)});
 async function addPhoto(blob,w,h,src){
   const n=(S.photoSeq=(S.photoSeq||0)+1);const id=uid();const k=`${S.id}/ph/${id}`;
   await putBlob(k,blob);
-  const o=recObj;S.photos.push({id,n,t:Date.now(),gps:gpsNow(),w,h,src,orig:k,markup:null,shapes:[],caption:'',rec:o?o.n:null,rel:o?Math.round((Date.now()-o.start)/1000):null,page:pg+1});
-  save();renderPhotos();counts();toast(`Photo P${pad2(n)} saved`,1200);
+  const o=recObj,t=Date.now(),g=gpsNow();S.photos.push({id,n,t,gps:g,w,h,src,orig:k,caption:'',rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,fromSheet:pg+1});
+  const at=insertSheet({id:uid(),kind:'photo',photo:id,t,gps:g,strokes:[],text:'',h:screenH()});
+  if(at<=pg)pg++;   // keep the sheet you're on
+  save();renderPhotos();counts();showPage();toast(`Photo P${pad2(n)} → sheet ${at+1}`,1500);return at;
 }
 const thumbs=new Map();
-async function thumb(p){const k=p.markup||p.orig;const key=k+':'+(p.mv||0);if(thumbs.has(key))return thumbs.get(key);const b=await getBlob(k);const u=b?URL.createObjectURL(b):'';thumbs.set(key,u);return u}
+async function thumb(p){const k=p.orig;const key=k+':'+(p.mv||0);if(thumbs.has(key))return thumbs.get(key);const b=await getBlob(k);const u=b?URL.createObjectURL(b):'';thumbs.set(key,u);return u}
 async function renderPhotos(){
   const g=$('photoGrid');if(!S.photos.length){g.innerHTML='<div class="empty">No photos yet. Use the camera button, or ＋ Library to add from the camera roll.</div>';return}
   const urls=await Promise.all(S.photos.map(thumb));
-  g.innerHTML=S.photos.map((p,i)=>`<button class="ph" data-i="${i}"><img src="${urls[i]}" alt=""><span>P${pad2(p.n)}</span>${p.markup?'<em>marked</em>':''}</button>`).join('');
+  g.innerHTML=S.photos.map((p,i)=>{const si=S.pages.findIndex(q=>q.photo===p.id);const marked=si>=0&&S.pages[si].strokes.length;return `<button class="ph" data-i="${i}"><img src="${urls[i]}" alt=""><span>P${pad2(p.n)} · sheet ${si+1}</span>${marked?'<em>marked</em>':''}</button>`}).join('');
 }
-$('photoGrid').onclick=e=>{const b=e.target.closest('.ph');if(b)openMk(+b.dataset.i)};
-
-/* ---------- markup editor ---------- */
-let mkP=null,mkImg=null,mkShapes=[],mkTool='pen',mkColor='#d02a20',mkCur=null;
-const mc=$('mkCanvas'),mx=mc.getContext('2d');
-$('mkSw').innerHTML=['#d02a20','#ffd400','#1f4fbf','#18803a','#ffffff','#111111'].map((c,i)=>`<button class="sw${i?'':' on'}" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join(' ');
-$('mkSw').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;mkColor=b.dataset.c;document.querySelectorAll('#mkSw .sw').forEach(x=>x.classList.toggle('on',x===b))};
-document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mkTool=b.dataset.mt;document.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('on',x===b))});
-async function openMk(i){
-  mkP=S.photos[i];const b=await getBlob(mkP.orig);if(!b){toast('Photo data missing');return}
-  mkImg=await loadImg(b);mkShapes=JSON.parse(JSON.stringify(mkP.shapes||[]));
-  mc.width=mkImg.naturalWidth;mc.height=mkImg.naturalHeight;
-  $('mkCap').value=mkP.caption||'';
-  $('mkInfo').textContent=`P${pad2(mkP.n)} · ${new Date(mkP.t).toLocaleString()}${mkP.gps?` · ${mkP.gps.lat.toFixed(5)}, ${mkP.gps.lon.toFixed(5)} ±${mkP.gps.acc} m`:''}`;
-  $('mk').classList.remove('hide');fitMk();drawMk();
-}
-function fitMk(){const st=$('mkStage');const r=Math.min(st.clientWidth/mc.width,st.clientHeight/mc.height);mc.style.width=mc.width*r+'px';mc.style.height=mc.height*r+'px'}
-function drawShape(x,s){
-  const lw=Math.max(3,mc.width/220);x.save();x.strokeStyle=x.fillStyle=s.c;x.lineWidth=lw;x.lineCap='round';x.lineJoin='round';
-  x.shadowColor='#0009';x.shadowBlur=lw*.8;
-  if(s.k==='pen'){x.beginPath();s.p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.stroke()}
-  else if(s.k==='box'){const [a,b]=s.p;x.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
-  else if(s.k==='arrow'){const [a,b]=s.p;const an=Math.atan2(b[1]-a[1],b[0]-a[0]),hl=lw*5;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();x.beginPath();x.moveTo(b[0],b[1]);x.lineTo(b[0]-hl*Math.cos(an-.45),b[1]-hl*Math.sin(an-.45));x.lineTo(b[0]-hl*Math.cos(an+.45),b[1]-hl*Math.sin(an+.45));x.closePath();x.fill()}
-  else if(s.k==='text'){const fs=Math.max(28,mc.width/32);x.font=`700 ${fs}px -apple-system,system-ui,sans-serif`;x.shadowBlur=0;x.lineWidth=fs/7;x.strokeStyle=s.c==='#111111'?'#fff':'#000';x.strokeText(s.t,s.p[0][0],s.p[0][1]);x.fillText(s.t,s.p[0][0],s.p[0][1])}
-  x.restore();
-}
-function drawMk(x=mx){x.drawImage(mkImg,0,0);for(const s of mkShapes)drawShape(x,s);if(mkCur)drawShape(x,mkCur)}
-const mpt=e=>{const r=mc.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*mc.width),Math.round((e.clientY-r.top)/r.height*mc.height)]};
-mc.addEventListener('pointerdown',e=>{
-  e.preventDefault();const p=mpt(e);
-  if(mkTool==='text'){ask('Label text','','e.g. TP1, HV-101, 2" CIP return').then(t=>{if(t){mkShapes.push({k:'text',c:mkColor,p:[p],t});drawMk()}});return}
-  mc.setPointerCapture(e.pointerId);mkCur={k:mkTool,c:mkColor,p:mkTool==='pen'?[p]:[p,p]};
-});
-mc.addEventListener('pointermove',e=>{if(!mkCur)return;const p=mpt(e);if(mkCur.k==='pen')mkCur.p.push(p);else mkCur.p[1]=p;drawMk()});
-const mkEnd=()=>{if(!mkCur)return;mkShapes.push(mkCur);mkCur=null;drawMk()};
-mc.addEventListener('pointerup',mkEnd);mc.addEventListener('pointercancel',mkEnd);
-$('mkUndo').onclick=()=>{mkShapes.pop();drawMk()};
-$('mkCancel').onclick=()=>{$('mk').classList.add('hide');mkP=null};
-$('mkSave').onclick=async()=>{
-  mkP.caption=$('mkCap').value.trim();mkP.shapes=mkShapes;
-  if(mkShapes.length){drawMk();const b=await new Promise(r=>mc.toBlob(r,'image/jpeg',.9));const k=`${S.id}/phm/${mkP.id}`;await putBlob(k,b);mkP.markup=k;mkP.mv=(mkP.mv||0)+1}
-  else if(mkP.markup){await delBlob(mkP.markup);mkP.markup=null;mkP.mv=(mkP.mv||0)+1}
-  save();$('mk').classList.add('hide');mkP=null;renderPhotos();toast('Saved');
-};
-$('mkDel').onclick=async()=>{if(!await sure(`Delete photo P${pad2(mkP.n)}?`,'The photo and its markup are removed from this iPad. This can’t be undone.'))return;await delBlob(mkP.orig);if(mkP.markup)await delBlob(mkP.markup);S.photos=S.photos.filter(p=>p!==mkP);save();$('mk').classList.add('hide');mkP=null;renderPhotos();counts()};
+$('photoGrid').onclick=e=>{const b=e.target.closest('.ph');if(!b)return;const ph=S.photos[+b.dataset.i];closeDrawer();goPage(S.pages.findIndex(q=>q.photo===ph.id))};
 
 /* ---------- drawer: photos, transcript, marks ---------- */
 let curTab='photos';
@@ -544,7 +573,7 @@ $('bDrawer').onclick=()=>$('drawer').classList.contains('hide')?openDrawer():clo
 $('bDrawerX').onclick=closeDrawer;
 function setTab(t){curTab=t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));$('pPhotos').classList.toggle('hide',t!=='photos');$('pTx').classList.toggle('hide',t!=='tx');$('pMarks').classList.toggle('hide',t!=='marks');if(t==='tx')renderTx();if(t==='marks')renderMarks()}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-$('bMark').onclick=async()=>{if(!S)return;const t0=Date.now(),g0=gpsNow(),o=recObj;const label=await ask('Mark this moment','','e.g. TP1 tank outlet, pump pad, pipe rack 14 ft');if(label===null)return;S.marks.push({t:t0,label:label||'Mark',gps:g0,rec:o?o.n:null,rel:o?Math.round((t0-o.start)/1000):null,page:pg+1});save();renderMarks();counts();toast('Marked')};
+$('bMark').onclick=async()=>{if(!S)return;const t0=Date.now(),g0=gpsNow(),o=recObj;const label=await ask('Mark this moment','','e.g. TP1 tank outlet, pump pad, pipe rack 14 ft');if(label===null)return;S.marks.push({t:t0,label:label||'Mark',gps:g0,rec:o?o.n:null,rel:o?Math.round((t0-o.start)/1000):null,page:pg+1});save();renderMarks();counts();if(kindOf(S.pages[pg])==='map')drawGrid(gx);toast('Marked')};
 const stamp=x=>`${clock(x.t)}${x.rec?` · R${pad2(x.rec)} +${mmss(x.rel)}`:''}`;
 function renderTx(){const p=$('pTx');p.innerHTML=S.transcript.length?S.transcript.map(x=>`<div class="row"><small>${stamp(x)}</small>${esc(x.text)}</div>`).join(''):'<div class="empty">The transcript fills in while you record (Transcript on in the camera window).</div>';p.scrollTop=p.scrollHeight}
 function renderMarks(){const p=$('pMarks');const g=x=>x.gps?` · ${x.gps.lat.toFixed(5)}, ${x.gps.lon.toFixed(5)} ±${x.gps.acc} m`:'';
@@ -570,13 +599,13 @@ const walkName=s=>'Walk · '+new Date(s.created).toLocaleString([], {month:'shor
 function newWalk(){
   if(rec)stopRec();
   const s={id:uid(),created:Date.now(),pages:[],photos:[],recordings:[],transcript:[],marks:[],track:[],app:'Walkthrough (Mind Palace) '+APP_VERSION};
-  s.pages.push({id:uid(),t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});
-  putSess(s);openSess(s);
+  s.pages.push({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});
+  ensureSheets(s);putSess(s);openSess(s);
 }
 $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
 function openSess(s){
-  S=s;pg=S.pages.length-1;$('dTitle').textContent=walkName(S);
+  ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
   $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();startGps();
   pref('last',S.id);
 }
@@ -600,33 +629,54 @@ async function zip(files){
   put(e,[[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,cdSize,4],[16,off,4],[20,0,2]]);
   return new Blob([...parts,...cd,e],{type:'application/zip'});
 }
+async function makePdf(canvases){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const add=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length};
+  const obj=(n,body)=>{offs[n]=len;add(`${n} 0 obj\n`);for(const b of [].concat(body))add(b);add('\nendobj\n')};
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const N=canvases.length,kids=[];
+  for(let i=0;i<N;i++){
+    const c=canvases[i],jpg=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.86))).arrayBuffer());
+    const land=c.width>=c.height,W=land?1224:792,H=Math.round(W*c.height/c.width);   // 17" wide landscape, 11" wide portrait
+    const im=3+i*3,ct=im+1,pgn=im+2;kids.push(pgn);
+    obj(im,[`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`,jpg,'\nendstream']);
+    const cs=`q ${W} 0 0 ${H} 0 0 cm /Im${i} Do Q`;obj(ct,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+    obj(pgn,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+  }
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Count ${N} /Kids [${kids.map(k=>k+' 0 R').join(' ')}] >>`);
+  const x0=len,tot=3+N*3;add(`xref\n0 ${tot}\n0000000000 65535 f \n`);for(let n=1;n<tot;n++)add(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+  add(`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${x0}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+const sheetLabel=(p,i)=>{const ph=photoOf(p),k=kindOf(p);return `Sheet ${i+1}: ${k==='photo'&&ph?`photo P${pad2(ph.n)} (photos/P${pad2(ph.n)}.jpg)`:k==='map'?'walk map':'notes'}`};
 const gstr=g=>g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} (±${g.acc} m)`:'no fix';
 function summaryMd(){
   const L=[];const d=new Date(S.created);const dur=S.recordings.reduce((a,r)=>a+((r.end||r.start)-r.start)/1000,0);
   L.push(`# Walkthrough – field briefing for Claude`,'',
 `Claude, this is a site walk I captured with **Walkthrough (powered by Mind Palace)** on ${d.toLocaleString()}. Treat this whole bundle as the opening brief for a new Quote Development job. Everything I saw, said, sketched and photographed on site is in here.`,'',
 `## What to do with it`,
-`1. Read everything below and every file in this bundle: the note-page images (my handwritten sketches, dimensions, line sizes), the typed notes, every photo and its marked-up copy and caption, the marks, and the transcript of the conversation.`,
+`1. Read everything below and every file in this bundle. **Walk sheets.pdf** has every sheet in order: my notes and sketches, each photo on its own sheet with my markup drawn on it (numbered P01, P02…), and the walk map with my GPS path, numbered photo pins and marks. Also read the typed notes and captions, the full-resolution photos, the marks and the transcript.`,
 `2. Work out from it: the customer and site, the project name and quote # if they were said or written, the scope, equipment and tags, line sizes and routes, tie points (TP1… in product-flow order), elevations and dimensions, existing vs new, and anything the customer asked for or ruled out.`,
 `3. Give me a short scope summary and a list of open questions (anything missing, unclear or in conflict) before building anything.`,
 `4. Then build the Mind Palace v3.0 model per the project standard, and carry on with the parts list, drawings and quote as usual.`,
 `GPS positions are only good to the ± metres shown: use them for building and area context, not pipe position.`,'',
 `## What's in this bundle`,
-`- ${S.pages.length} note page(s): notes/page-NN.png (+ page-NN.txt for typed notes)`,
-`- ${S.photos.length} photo(s) (${S.photos.filter(p=>p.markup).length} marked up): photos/PNN.jpg and PNN-markup.jpg`,
+`- Walk sheets.pdf: ${S.pages.length} sheet(s) (${S.pages.filter(p=>kindOf(p)==='note').length} notes, ${S.photos.length} photo, 1 map); typed notes and captions in notes/sheet-NN.txt`,
+`- photos/PNN.jpg: the ${S.photos.length} original photo(s) at full resolution (the marked-up versions are in the PDF)`,
+...S.pages.map((p,i)=>'  - '+sheetLabel(p,i)+(p.strokes.length?' (marked up)':'')),
 `- ${S.recordings.length} recording(s), ${mmss(dur)} total${S.recordings.length?' (video files are in the full export only)':''}`,
 `- transcript.txt: ${S.transcript.length} line(s) of the conversation`,
 `- ${S.marks.length} mark(s), ${S.track.length} GPS point(s): gps-track.geojson`,
 `- session.json: the raw data`,'');
   L.push('## Timeline (everything in the order it happened)');
-  const ev=[...S.pages.map((p,i)=>({t:p.t,s:`NOTE PAGE ${i+1} started – notes/page-${pad2(i+1)}.png${p.text?` – typed: ${p.text.replace(/\s+/g,' ').trim()}`:''}`,g:p.gps})),
-    ...S.photos.map(p=>({t:p.t,s:`PHOTO P${pad2(p.n)} – photos/P${pad2(p.n)}.jpg${p.markup?` (markup: photos/P${pad2(p.n)}-markup.jpg)`:''}${p.caption?` – "${p.caption}"`:''}`,g:p.gps,r:p})),
-    ...S.marks.map(m=>({t:m.t,s:`MARK – ${m.label} (page ${m.page||1})`,g:m.gps,r:m})),
+  const ev=[...S.pages.map((p,i)=>({p,i})).filter(({p})=>kindOf(p)==='note').map(({p,i})=>({t:p.t,s:`NOTES SHEET ${i+1} started${p.text?` – typed: ${p.text.replace(/\s+/g,' ').trim()}`:''}`,g:p.gps})),
+    ...S.photos.map(p=>{const si=S.pages.findIndex(q=>q.photo===p.id),q=S.pages[si];return {t:p.t,s:`PHOTO P${pad2(p.n)} – sheet ${si+1} of the PDF, photos/P${pad2(p.n)}.jpg${q&&q.strokes.length?' (marked up)':''}${q&&q.text?` – "${q.text.replace(/\s+/g,' ').trim()}"`:''}`,g:p.gps,r:p}}),
+    ...S.marks.map(m=>({t:m.t,s:`MARK – ${m.label} (on sheet ${m.page||1})`,g:m.gps,r:m})),
     ...S.recordings.map(r=>({t:r.start,s:`RECORDING R${pad2(r.n)} start (${mmss(((r.end||r.start)-r.start)/1000)})`,g:r.gps})),
     ...S.transcript.map(x=>({t:x.t,s:`SAID: ${x.text}`,r:x}))].sort((a,b)=>a.t-b.t);
   for(const e of ev)L.push(`- ${clock(e.t)}${e.r&&e.r.rec?` [R${pad2(e.r.rec)} +${mmss(e.r.rel)}]`:''} ${e.s}${e.g?` @ ${gstr(e.g)}`:''}`);
   if(!ev.length)L.push('- (nothing captured)');
-  L.push('','## Typed notes by page');S.pages.forEach((p,i)=>L.push('',`### Page ${i+1}`,p.text||'(none)'));
+  L.push('','## Typed notes and captions by sheet');S.pages.forEach((p,i)=>L.push('',`### ${sheetLabel(p,i)}`,p.text||'(none)'));
   L.push('','## Full transcript',S.transcript.length?S.transcript.map(x=>`[${clock(x.t)}] ${x.text}`).join('\n'):'(no transcript)');
   return L.join('\n');
 }
@@ -644,8 +694,10 @@ async function doExport(full){
     const F=[];const base=fname()+'/';
     F.push({name:base+'START HERE - briefing for Claude.md',data:summaryMd()});
     F.push({name:base+'session.json',data:JSON.stringify({...S,pages:S.pages.map(p=>({id:p.id,t:p.t,gps:p.gps,text:p.text,strokes:p.strokes.length}))},null,1)});
-    for(let i=0;i<S.pages.length;i++){msg.textContent=`Note page ${i+1}…`;F.push({name:base+`notes/page-${pad2(i+1)}.png`,data:await pagePng(S.pages[i]),t:S.pages[i].t});if(S.pages[i].text)F.push({name:base+`notes/page-${pad2(i+1)}.txt`,data:S.pages[i].text})}
-    for(const p of S.photos){const b=await getBlob(p.orig);if(b)F.push({name:base+`photos/P${pad2(p.n)}.jpg`,data:b,t:p.t});if(p.markup){const m=await getBlob(p.markup);if(m)F.push({name:base+`photos/P${pad2(p.n)}-markup.jpg`,data:m,t:p.t})}}
+    const cv=[];for(let i=0;i<S.pages.length;i++){msg.textContent=`Sheet ${i+1} of ${S.pages.length}…`;cv.push(await sheetCanvas(S.pages[i]))}
+    msg.textContent='Building the sheets PDF…';F.push({name:base+'Walk sheets.pdf',data:await makePdf(cv),t:S.created});
+    S.pages.forEach((p,i)=>{if(p.text)F.push({name:base+`notes/sheet-${pad2(i+1)}.txt`,data:p.text})});
+    for(const p of S.photos){const b=await getBlob(p.orig);if(b)F.push({name:base+`photos/P${pad2(p.n)}.jpg`,data:b,t:p.t})}
     F.push({name:base+'transcript.txt',data:S.transcript.map(x=>`[${clock(x.t)}${x.rec?` R${pad2(x.rec)} +${mmss(x.rel)}`:''}] ${x.text}`).join('\n')||'(no transcript)'});
     F.push({name:base+'gps-track.geojson',data:geojson()});
     if(full)for(const r of S.recordings){msg.textContent=`Recording R${pad2(r.n)}…`;const bs=[];for(const k of r.chunks){const b=await getBlob(k);if(b)bs.push(b)}if(bs.length)F.push({name:base+`recordings/R${pad2(r.n)}.${/webm/.test(r.mime)?'webm':'mp4'}`,data:new Blob(bs,{type:r.mime}),t:r.start})}
@@ -663,16 +715,16 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='1.8';
+const APP_VERSION='1.9';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Walkthrough now works with no signal.',3500)});
   }).catch(()=>{});
 }
 /* ---------- boot ---------- */
-const onTurn=()=>{if(S){zoom=1;sizePage();showPage()}if(mkP)fitMk();closePop();
+const onTurn=()=>{if(S){zoom=1;sizePage();showPage()}closePop();
   placePv()};
-window.addEventListener('resize',()=>{if(S)sizePage();if(mkP)fitMk();closePop();placePv()});
+window.addEventListener('resize',()=>{if(S)sizePage();closePop();placePv()});
 window.addEventListener('orientationchange',()=>setTimeout(onTurn,300));
 try{screen.orientation&&screen.orientation.addEventListener('change',()=>setTimeout(onTurn,300))}catch(e){}
 const ro=new ResizeObserver(()=>S&&sizePage());ro.observe($('padScroll'));

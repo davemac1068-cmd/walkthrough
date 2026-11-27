@@ -1,5 +1,5 @@
 /* MWP Site Walk – offline cache. Change VERSION to push an update. */
-const VERSION = 'sitewalk-1.8';
+const VERSION = 'sitewalk-1.9';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
