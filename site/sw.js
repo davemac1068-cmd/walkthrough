@@ -10,7 +10,8 @@ self.addEventListener('activate', e => {
 // Serve from the iPad first (works with no signal); refresh the saved copy in the background when online.
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const u = new URL(req.url);
+  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/sw.js')) return;   // never serve the update file from the cache
   e.respondWith(caches.open(VERSION).then(async c => {
     const hit = await c.match(req, {ignoreSearch: true}) || (req.mode === 'navigate' ? await c.match('./index.html') : null);
     const net = fetch(req).then(r => { if (r && r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
