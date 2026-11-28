@@ -40,15 +40,15 @@ body.swap #strip{left:auto;right:calc(5px + env(safe-area-inset-right))}
 body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 .strip button{position:relative;min-width:0;min-height:0;width:34px;height:34px;padding:0;border-radius:8px;background:transparent;border-color:transparent;font-size:10px;line-height:1.05}
 .strip button.on{background:var(--blue);border-color:var(--blue)}
-.strip button.rec{background:var(--red);border-color:var(--red)}
+.strip button.rec{background:transparent;border-color:transparent}
 .strip button:disabled{opacity:.35}
 .strip svg.i{width:20px;height:20px}
 .strip hr{width:22px;border:0;border-top:1px solid #3d4b55;margin:2px 0}
 .dot{display:block;width:16px;height:16px;border-radius:50%;margin:auto;border:2px solid #fff8}
 .wl{display:block;margin:auto;width:18px;border-radius:9px;background:#dfe6ea}
-.recdot{display:block;width:14px;height:14px;border-radius:50%;background:var(--red);margin:auto;border:2px solid #fff6}
-.rec .recdot{border-radius:2px;background:#fff;width:11px;height:11px;border:0}
-#recT{font-size:9px;font-weight:700;color:#ff8a80;font-variant-numeric:tabular-nums;line-height:1;margin:-1px 0 1px}
+.recdot{display:block;width:12px;height:12px;border-radius:50%;background:transparent;margin:auto;border:2px solid #9aa8b2}
+.rec .recdot{background:#8fb3a8;border-color:#8fb3a8;width:9px;height:9px}
+#recT{font-size:9px;font-weight:600;color:#9aa8b2;font-variant-numeric:tabular-nums;line-height:1;margin:-1px 0 1px}
 .badge{position:absolute;top:-2px;right:-3px;background:var(--blue);color:#fff;font-size:9px;font-weight:700;border-radius:7px;padding:0 4px;line-height:14px}
 .gdot{position:absolute;bottom:4px;right:5px;width:7px;height:7px;border-radius:50%;background:#6b7780}
 .gdot.ok{background:#3ccf6e}.gdot.weak{background:#e0a21a}
@@ -71,7 +71,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 #tx{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(46px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 130px));background:#141a1fe8;border:1px solid #3d4b55;border-radius:12px;box-shadow:0 10px 28px #0008;display:flex;flex-direction:column;max-height:34vh}
 #tx.small{max-height:118px}
 #txHead{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;font-size:12px;color:var(--mut);border-bottom:1px solid #2c363e}
-#txHead b{color:#ff8a80;font-weight:700}
+#txHead b{color:#8fb3a8;font-weight:700}
 #txHead .sp{flex:1}
 #txHead button{min-height:28px;min-width:30px;padding:0 8px;font-size:12px}
 #txBody{overflow-y:auto;padding:4px 8px 6px;font-size:15px;line-height:1.35;-webkit-user-select:text;user-select:text}
@@ -151,9 +151,9 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 <nav id="cstrip" class="strip" aria-label="Capture tools">
   <button id="bCam" aria-label="Camera preview"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="bShot" aria-label="Take photo"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></button>
-  <button id="bRec" aria-label="Record video and sound"><span class="recdot"></span></button>
+  <button id="bRec" aria-label="Listening: audio recording + live transcript (tap to pause / resume)"><span class="recdot"></span></button>
   <span id="recT" class="hide"></span>
-  <button id="bTx" aria-label="Live transcript on/off (mic)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+  <button id="bTx" aria-label="Show / hide the live transcript"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
   <button id="bFlip" aria-label="Switch front/back camera"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5l2 2M20 12a8 8 0 01-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></button>
   <button id="bLib" aria-label="Add photos from library"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg></button>
   <input type="file" id="fLib" accept="image/*" multiple class="hide">
@@ -198,7 +198,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
     <h1>Export</h1>
     <p>Makes one .zip with a briefing for Claude inside. Share it to a new Quote Development chat, or save it to Files and share it later.</p>
     <button id="bExpLite" class="on" style="width:100%;margin-bottom:8px">For Claude: notes, photos, transcript, GPS (small)</button>
-    <button id="bExpFull" style="width:100%;margin-bottom:8px">Everything, including video recordings</button>
+    <button id="bExpFull" style="width:100%;margin-bottom:8px">Everything, including the full audio recording</button>
     <button id="bExpClose" style="width:100%">Close</button>
     <p id="expMsg" style="margin-top:12px"></p>
   </div>
@@ -633,7 +633,7 @@ function placePv(){const pv=$('pv'),sr=$('cstrip').getBoundingClientRect();const
   pv.style.top=Math.max(8,sr.top)+'px';if(left){pv.style.left='auto';pv.style.right=(innerWidth-sr.left+6)+'px'}else{pv.style.right='auto';pv.style.left=(sr.right+6)+'px'}}
 const pvOn=()=>!$('pv').classList.contains('hide');
 async function showPv(on){$('pv').classList.toggle('hide',!on);$('bCam').classList.toggle('on',on);
-  if(on){placePv();if(!stream)await camOn()}else if(!rec&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;$('camMsg').classList.remove('hide');$('camMsg').textContent='Starting camera…'}}
+  if(on){placePv();if(!stream)await camOn()}else if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;$('camMsg').classList.remove('hide');$('camMsg').textContent='Starting camera…'}}
 $('bCam').onclick=()=>{startCompass();showPv(!pvOn())};
 const OFFMSG='Camera, mic and GPS are off in this preview. They connect in the installed version.';
 async function camOn(withAudio){
@@ -644,36 +644,49 @@ async function camOn(withAudio){
     cam.srcObject=stream;await cam.play().catch(()=>{});$('camMsg').classList.add('hide');startGps();return true;
   }catch(e){$('camMsg').textContent=FRAMED?OFFMSG:`Camera/mic not available (${e.name||e.message}). Allow Camera and Microphone for this site in Safari, then tap the camera button again.`;return false}
 }
-$('bFlip').onclick=async()=>{if(rec){toast('Stop recording before switching cameras');return}facing=facing==='environment'?'user':'environment';await camOn()};
-const pickMime=()=>{if(!window.MediaRecorder)return null;for(const m of ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
-$('bRec').onclick=async()=>{
-  if(rec){stopRec();return}
-  if((!stream||!stream.getAudioTracks().length)&&!(await camOn(true))){if(FRAMED)toast('Recording is off in this preview. It connects in the installed version.');return}
-  const mime=pickMime();if(mime===null){toast('Recording is not supported in this browser');return}
-  try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:undefined)}catch(e){toast('Recorder error: '+e.message);return}
-  recObj={id:uid(),n:S.recordings.length+1,start:Date.now(),end:null,mime:rec.mimeType||mime||'video/mp4',chunks:[],gps:gpsNow()};
+$('bFlip').onclick=async()=>{facing=facing==='environment'?'user':'environment';await camOn()};
+/* ---------- listening: audio recording + live transcript, on from the moment the app opens ----------
+   Audio only (the camera is for still photos). The recording is the master copy of what was said;
+   the live transcript runs beside it. Tap the red button to pause / resume both. */
+let listenWant=true,aStream=null;
+const pickAudioMime=()=>{if(!window.MediaRecorder)return null;for(const m of ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
+function setListenUI(){const on=!!rec;$('bRec').classList.toggle('rec',on);$('recT').classList.toggle('hide',!on)}
+async function startListening(){
+  if(!S||!listenWant)return false;
+  if(SR&&!sr)startTx();
+  if(rec)return true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(FRAMED)$('txState').textContent='Mic is off in this preview';return false}
+  try{if(!aStream||!aStream.getAudioTracks().some(t=>t.readyState==='live'))aStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}})}
+  catch(e){toast(FRAMED?'Mic is off in this preview. It connects in the installed app.':`Mic not available (${e.name||e.message}). Allow Microphone for this app, then tap anywhere.`,3500);return false}
+  const mime=pickAudioMime();if(mime===null){toast('Audio recording is not supported here');return false}
+  try{rec=new MediaRecorder(aStream,mime?{mimeType:mime,audioBitsPerSecond:96000}:undefined)}catch(e){toast('Recorder error: '+e.message);return false}
+  recObj={id:uid(),n:S.recordings.length+1,start:Date.now(),end:null,mime:rec.mimeType||mime||'audio/mp4',chunks:[],gps:gpsNow(),audio:true};
   S.recordings.push(recObj);save();
-  let seq=0;const o=recObj;
-  rec.ondataavailable=async ev=>{if(!ev.data||!ev.data.size)return;const k=`${S.id}/rec/${o.id}/${String(seq++).padStart(5,'0')}`;try{await putBlob(k,ev.data);o.chunks.push(k);save()}catch(e){toast('Storage full? '+e.message,4000)}};
-  rec.onstop=()=>{o.end=Date.now();save()};
-  rec.start(4000);recT0=Date.now();
-  $('bRec').classList.add('rec');$('recT').classList.remove('hide');
-  const tick=()=>$('recT').textContent=mmss((Date.now()-recT0)/1000);tick();recTimer=setInterval(tick,500);
-  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
-};
-function stopRec(){
-  if(!rec)return;try{rec.requestData()}catch(e){}rec.stop();rec=null;clearInterval(recTimer);
-  $('bRec').classList.remove('rec');$('recT').classList.add('hide');
-  try{wake&&wake.release()}catch(e){}wake=null;setTimeout(()=>{recObj=null;counts()},600);toast('Recording saved');
-  setTimeout(()=>{if(!rec&&stream&&stream.getAudioTracks().length){if(pvOn())camOn(false);else{stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null}}},900);   // give the mic back to the live transcript
+  let seq=0;const o=recObj,mr=rec;
+  mr.ondataavailable=async ev=>{if(!ev.data||!ev.data.size)return;const k=`${S.id}/rec/${o.id}/${String(seq++).padStart(5,'0')}`;try{await putBlob(k,ev.data);o.chunks.push(k);save()}catch(e){toast('Storage full? '+e.message,4000)}};
+  mr.onstop=()=>{o.end=Date.now();save()};
+  mr.onerror=()=>{if(rec===mr){rec=null;setListenUI()}};
+  mr.start(4000);recT0=Date.now();
+  clearInterval(recTimer);const tick=()=>$('recT').textContent=mmss((Date.now()-recT0)/1000);tick();recTimer=setInterval(tick,500);
+  setListenUI();keepAwake();return true;
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)stopRec()});
+async function keepAwake(){try{if(!wake&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');wake&&wake.addEventListener('release',()=>{wake=null})}catch(e){}}
+function stopRec(){
+  if(!rec)return;const r=rec;rec=null;try{r.requestData()}catch(e){}try{r.stop()}catch(e){}clearInterval(recTimer);setListenUI();
+  setTimeout(()=>{if(!rec)recObj=null;counts()},600);
+}
+function pauseListening(){listenWant=false;stopRec();stopTx();if(aStream){aStream.getTracks().forEach(t=>t.stop());aStream=null}try{wake&&wake.release()}catch(e){}wake=null;toast('Listening paused · tap the red button to resume',1800)}
+$('bRec').onclick=async()=>{if(rec||txWant){pauseListening();return}listenWant=true;if(await startListening())toast('Listening · recording audio',1200)};
+// iOS can refuse mic / speech / compass / screen-awake until the first touch: retry on every touch until it's all running
+document.addEventListener('pointerdown',()=>{startCompass();if(listenWant&&S&&(!rec||!sr))startListening();keepAwake()},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRec()}else if(listenWant&&S){startListening()}});
+
 
 /* ---------- live transcript ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let txOn=false,sr=null,txWant=false,interim='',txBig=false;
 if(!SR){$('bTx').classList.remove('on');$('bTx').disabled=true;$('bTx').title='Speech recognition not available in this browser'}
-$('bTx').onclick=()=>{if(!SR){toast(FRAMED?'Live transcript is off in this preview.':'Speech recognition isn’t available in this browser.');return}txOn=!txOn;$('bTx').classList.toggle('on',txOn);txOn?startTx():stopTx()};
+$('bTx').onclick=()=>{if(!SR){toast(FRAMED?'Live transcript is off in this preview.':'Speech recognition isn’t available in this browser.');return}const h=$('tx').classList.toggle('hide');$('bTx').classList.toggle('on',!h);if(!h)renderLive()};
 $('bTxX').onclick=()=>$('tx').classList.add('hide');
 $('bTxSize').onclick=()=>{txBig=!txBig;$('tx').classList.toggle('small',!txBig)};
 $('txBody').onclick=e=>{const l=e.target.closest('.tl');if(!l||!S)return;const x=S.transcript[+l.dataset.i];if(!x)return;x.flag=!x.flag;save();renderLive();if(curTab==='tx')renderTx();toast(x.flag?'Flagged for follow-up':'Flag removed',900)};
@@ -693,7 +706,7 @@ function commitSpeech(text){text=text.replace(/\s+/g,' ').trim();if(!text||!S)re
   if(last&&Date.now()-last.t<4000){if(last.text===text)return;if(text.startsWith(last.text)&&last.auto){last.text=text;last.t=Date.now();save();return}}
   const o=recObj;S.transcript.push({t:Date.now(),rec:o?o.n:null,rel:o?Math.round((Date.now()-o.start)/1000):null,text,gps:gpsNow()});save();if(curTab==='tx')renderTx()}
 function startTx(){
-  if(!SR||sr)return;txWant=true;$('tx').classList.remove('hide');$('tx').classList.toggle('small',!txBig);$('txState').textContent='Listening';renderLive();
+  if(!SR||sr)return;txWant=true;$('tx').classList.toggle('small',!txBig);$('bTx').classList.toggle('on',!$('tx').classList.contains('hide'));$('txState').textContent='Listening';renderLive();
   try{sr=new SR()}catch(e){sr=null;return}
   sr.continuous=true;sr.interimResults=true;sr.maxAlternatives=1;sr.lang=(navigator.language||'en-US').startsWith('en')?(navigator.language||'en-US'):'en-US';
   srT0=Date.now();srSince=0;
@@ -702,7 +715,7 @@ function startTx(){
     if(fin.trim()){commitSpeech(fin);srSince=0}
     interim=inter.trim();if(interim&&!srSince)srSince=Date.now();if(!interim)srSince=0;
     renderLive()};
-  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){txWant=false;txOn=false;$('bTx').classList.remove('on');$('txState').textContent='Blocked';toast('Transcript blocked: allow Microphone and Speech Recognition for this app in Settings',4500)}
+  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){txWant=false;$('txState').textContent='Blocked';toast('Transcript blocked: allow Microphone and Speech Recognition for this app in Settings',4500)}
     else if(e.error==='network'){$('txState').textContent='Needs signal for speech-to-text'}
     else if(e.error==='audio-capture'){$('txState').textContent='Mic busy – retrying'}};
   sr.onend=()=>{if(interim)commitSpeech(interim);interim='';sr=null;srSince=0;renderLive();
@@ -714,7 +727,7 @@ setInterval(()=>{if(!txWant)return;
   if(srSince&&Date.now()-srSince>20000){srSince=0;try{sr.stop()}catch(e){}}   // force iOS to hand over long unfinalised speech
 },1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&txWant&&!sr)startTx()});
-function stopTx(){txWant=false;if(interim)commitSpeech(interim);interim='';if(sr){const r=sr;r.onresult=null;try{r.stop()}catch(e){}}sr=null;renderLive();$('txState').textContent='Stopped';setTimeout(()=>{if(!txWant)$('tx').classList.add('hide')},1200)}
+function stopTx(){txWant=false;if(interim)commitSpeech(interim);interim='';if(sr){const r=sr;r.onresult=null;try{r.stop()}catch(e){}}sr=null;renderLive();$('txState').textContent='Paused'}
 
 /* ---------- photos ---------- */
 $('bShot').onclick=async()=>{
@@ -787,7 +800,7 @@ $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
 function openSess(s){
   ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
-  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();
+  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();if(SR)$('tx').classList.remove('hide');renderLive();startGps();listenWant=true;startListening();
   pref('last',S.id);
 }
 $('bHome').onclick=showHome;
@@ -844,7 +857,7 @@ function summaryMd(){
 `## What's in this bundle`,
 `- Walk sheets.pdf: ${S.pages.length} sheet(s) (${S.pages.filter(p=>kindOf(p)==='note').length} notes, ${S.photos.length} photo, 1 map); typed notes and captions in notes/sheet-NN.txt`,
 ...S.pages.map((p,i)=>'  - '+sheetLabel(p,i)+(photoOf(p)&&photoOf(p).head!=null?` facing ${card(photoOf(p).head)}`:'')+(p.strokes.length?' (marked up)':'')),
-`- ${S.recordings.length} recording(s), ${mmss(dur)} total${S.recordings.length?' (video files are in the full export only)':''}`,
+`- ${S.recordings.length} recording(s), ${mmss(dur)} total${S.recordings.length?' (audio files are in the full export only)':''}`,
 `- transcript.txt: ${S.transcript.filter(x=>x.kind!=='photo').length} spoken line(s), ${S.photos.length} photo marker(s), ${S.transcript.filter(x=>x.flag).length} flagged for follow-up`,
 `- ${S.marks.length} mark(s), ${S.track.length} GPS point(s): gps-track.geojson`,
 `- session.json: the raw data`,'');
@@ -873,7 +886,7 @@ const fname=()=>{const d=new Date(S.created);return `Site Walk ${d.getFullYear()
 async function doExport(full){
   const msg=$('expMsg');msg.textContent='Building…';
   try{
-    if(rec)stopRec();await new Promise(r=>setTimeout(r,700));
+    if(rec){stopRec();await new Promise(r=>setTimeout(r,900))}
     const F=[];const base=fname()+'/';
     F.push({name:base+'START HERE - briefing for Claude.md',data:summaryMd()});
     F.push({name:base+'session.json',data:JSON.stringify({...S,pages:S.pages.map(p=>({id:p.id,t:p.t,gps:p.gps,text:p.text,strokes:p.strokes.length}))},null,1)});
@@ -882,14 +895,14 @@ async function doExport(full){
     S.pages.forEach((p,i)=>{if(p.text)F.push({name:base+`notes/sheet-${pad2(i+1)}.txt`,data:p.text})});
     F.push({name:base+'transcript.txt',data:S.transcript.map(x=>`[${clock(x.t)}${x.rec?` R${pad2(x.rec)} +${mmss(x.rel)}`:''}]${x.flag?' ⚑ FOLLOW UP':''} ${x.text}`).join('\n')||'(no transcript)'});
     F.push({name:base+'gps-track.geojson',data:geojson()});
-    if(full)for(const r of S.recordings){msg.textContent=`Recording R${pad2(r.n)}…`;const bs=[];for(const k of r.chunks){const b=await getBlob(k);if(b)bs.push(b)}if(bs.length)F.push({name:base+`recordings/R${pad2(r.n)}.${/webm/.test(r.mime)?'webm':'mp4'}`,data:new Blob(bs,{type:r.mime}),t:r.start})}
+    if(full)for(const r of S.recordings){msg.textContent=`Recording R${pad2(r.n)}…`;const bs=[];for(const k of r.chunks){const b=await getBlob(k);if(b)bs.push(b)}if(bs.length)F.push({name:base+`recordings/R${pad2(r.n)}.${/webm/.test(r.mime)?'webm':r.audio?'m4a':'mp4'}`,data:new Blob(bs,{type:r.mime}),t:r.start})}
     msg.textContent='Zipping…';const z=await zip(F);const file=new File([z],fname()+(full?' (full)':'')+'.zip',{type:'application/zip'});
     msg.textContent=`Ready: ${(z.size/1e6).toFixed(1)} MB.`;
     let dl=null;try{dl=window.claude&&await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),1500))])}catch(e){}
     if(dl){try{await dl.save({filename:file.name,data:z});msg.textContent+=' Saved.'}catch(e){msg.textContent+=e&&e.code==='declined'?' Save cancelled.':` Could not save (${e&&e.code||'error'}).`}return}
     if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});msg.textContent+=' Shared.';return}catch(e){if(e.name==='AbortError'){msg.textContent+=' Share cancelled.';return}}}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();msg.textContent+=' Downloaded.';
-  }catch(e){msg.textContent='Export failed: '+e.message}
+  }catch(e){msg.textContent='Export failed: '+e.message}finally{if(listenWant&&S)startListening()}
 }
 $('bExport').onclick=()=>{if(!S)return;closePop();$('expMsg').textContent='';$('exp').classList.remove('hide')};
 $('bExpClose').onclick=()=>$('exp').classList.add('hide');
@@ -897,7 +910,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.7';
+const APP_VERSION='2.9';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
