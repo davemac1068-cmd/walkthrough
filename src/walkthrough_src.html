@@ -71,6 +71,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 #tx{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(46px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 130px));background:#141a1fe8;border:1px solid #3d4b55;border-radius:12px;box-shadow:0 10px 28px #0008;display:flex;flex-direction:column;max-height:34vh}
 #tx.small{max-height:118px}
 #txHead{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;font-size:12px;color:var(--mut);border-bottom:1px solid #2c363e}
+#cleanBox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:4px 0 12px;text-align:left}#cleanBox p{margin:4px 0 8px;font-size:12.5px;color:var(--mut)}#cleanBox #cleanMsg{color:var(--ink);margin:8px 0 0;min-height:1em}#cleanState{float:right;font-size:12px;color:#8fb3a8}
 #txHead b{color:#8fb3a8;font-weight:700}
 #txHead .sp{flex:1}
 #txHead button{min-height:28px;min-width:30px;padding:0 8px;font-size:12px}
@@ -197,6 +198,11 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <div class="card">
     <h1>Export</h1>
     <p>Makes one .zip with a briefing for Claude inside. Share it to a new Quote Development chat, or save it to Files and share it later.</p>
+    <div id="cleanBox"><b>Clean transcript</b><span id="cleanState"></span>
+      <p>A Whisper speech model running on this iPad turns the full audio into an accurate transcript. It downloads once (a few hundred MB, needs signal), then works with no signal.</p>
+      <button id="bClean" class="on" style="width:100%;margin-bottom:6px">Make clean transcript</button>
+      <button id="bCleanPrep" style="width:100%">Download the speech model now</button>
+      <p id="cleanMsg"></p></div>
     <button id="bExpLite" class="on" style="width:100%;margin-bottom:8px">For Claude: notes, photos, transcript, GPS (small)</button>
     <button id="bExpFull" style="width:100%;margin-bottom:8px">Everything, including the full audio recording</button>
     <button id="bExpClose" style="width:100%">Close</button>
@@ -658,21 +664,28 @@ async function startListening(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(FRAMED)$('txState').textContent='Mic is off in this preview';return false}
   try{if(!aStream||!aStream.getAudioTracks().some(t=>t.readyState==='live'))aStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}})}
   catch(e){toast(FRAMED?'Mic is off in this preview. It connects in the installed app.':`Mic not available (${e.name||e.message}). Allow Microphone for this app, then tap anywhere.`,3500);return false}
-  const mime=pickAudioMime();if(mime===null){toast('Audio recording is not supported here');return false}
-  try{rec=new MediaRecorder(aStream,mime?{mimeType:mime,audioBitsPerSecond:96000}:undefined)}catch(e){toast('Recorder error: '+e.message);return false}
-  recObj={id:uid(),n:S.recordings.length+1,start:Date.now(),end:null,mime:rec.mimeType||mime||'audio/mp4',chunks:[],gps:gpsNow(),audio:true};
-  S.recordings.push(recObj);save();
-  let seq=0;const o=recObj,mr=rec;
-  mr.ondataavailable=async ev=>{if(!ev.data||!ev.data.size)return;const k=`${S.id}/rec/${o.id}/${String(seq++).padStart(5,'0')}`;try{await putBlob(k,ev.data);o.chunks.push(k);save()}catch(e){toast('Storage full? '+e.message,4000)}};
-  mr.onstop=()=>{o.end=Date.now();save()};
-  mr.onerror=()=>{if(rec===mr){rec=null;setListenUI()}};
-  mr.start(4000);recT0=Date.now();
-  clearInterval(recTimer);const tick=()=>$('recT').textContent=mmss((Date.now()-recT0)/1000);tick();recTimer=setInterval(tick,500);
+  if(!newRecorder())return false;
+  recT0=Date.now();clearInterval(recTimer);const tick=()=>$('recT').textContent=mmss((Date.now()-recT0)/1000);tick();recTimer=setInterval(tick,500);
   setListenUI();keepAwake();return true;
 }
+// one recorder = one audio file. Every 5 minutes a new file starts while the old one is still running (1.5 s overlap),
+// so every file stays small enough for the iPad to transcribe and no words fall between files.
+let rotT=0;
+function newRecorder(){
+  const mime=pickAudioMime();if(mime===null){toast('Audio recording is not supported here');return false}
+  let mr;try{mr=new MediaRecorder(aStream,mime?{mimeType:mime,audioBitsPerSecond:96000}:undefined)}catch(e){toast('Recorder error: '+e.message);return false}
+  const o={id:uid(),n:S.recordings.length+1,start:Date.now(),end:null,mime:mr.mimeType||mime||'audio/mp4',chunks:[],gps:gpsNow(),audio:true};
+  S.recordings.push(o);save();const sid=S.id;let seq=0;
+  mr.ondataavailable=async ev=>{if(!ev.data||!ev.data.size)return;const k=`${sid}/rec/${o.id}/${String(seq++).padStart(5,'0')}`;try{await putBlob(k,ev.data);o.chunks.push(k);save()}catch(e){toast('Storage full? '+e.message,4000)}};
+  mr.onstop=()=>{o.end=Date.now();save()};
+  mr.onerror=()=>{if(rec===mr){rec=null;setListenUI()}};
+  mr.start(4000);const old=rec;rec=mr;recObj=o;
+  if(old)setTimeout(()=>{try{old.requestData()}catch(e){}try{old.stop()}catch(e){}},1500);
+  clearTimeout(rotT);rotT=setTimeout(()=>{if(rec&&rec===mr&&S&&S.id===sid)newRecorder()},300000);
+  setListenUI();return true}
 async function keepAwake(){try{if(!wake&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');wake&&wake.addEventListener('release',()=>{wake=null})}catch(e){}}
 function stopRec(){
-  if(!rec)return;const r=rec;rec=null;try{r.requestData()}catch(e){}try{r.stop()}catch(e){}clearInterval(recTimer);setListenUI();
+  clearTimeout(rotT);if(!rec)return;const r=rec;rec=null;try{r.requestData()}catch(e){}try{r.stop()}catch(e){}clearInterval(recTimer);setListenUI();
   setTimeout(()=>{if(!rec)recObj=null;counts()},600);
 }
 function pauseListening(){listenWant=false;stopRec();stopTx();if(aStream){aStream.getTracks().forEach(t=>t.stop());aStream=null}try{wake&&wake.release()}catch(e){}wake=null;toast('Listening paused · tap the red button to resume',1800)}
@@ -774,6 +787,57 @@ function renderMarks(){const p=$('pMarks');
 $('pMarks').onclick=e=>{const l=e.target.closest('[data-s]');if(!l)return;closeDrawer();goPage(+l.dataset.s)};
 function counts(){if(!S)return;const secs=S.recordings.reduce((a,r)=>a+((r.end||Date.now())-r.start)/1000,0);$('cntTxt').textContent=`${S.pages.length} pg · ${S.photos.length} photos · ${S.recordings.length} rec ${mmss(secs)} · ${S.marks.length} marks`}
 
+/* ---------- clean transcript: Whisper on this iPad, from the full audio recording ---------- */
+let W=null,wReady=null,wSeq=0,cleanBusy=false;const wWait=new Map();
+const cleanMsg=t=>{$('cleanMsg').textContent=t};
+function wkr(){if(W)return W;W=new Worker('whisper-worker.js',{type:'module'});
+  W.onmessage=e=>{const m=e.data;
+    if(m.type==='progress'){if(m.total)cleanMsg(`Downloading the speech model (one time only): ${Math.round(m.loaded/m.total*100)}% of ${(m.total/1e6).toFixed(0)} MB · ${String(m.file||'').split('/').pop()}`)}
+    else if(m.type==='status')cleanMsg(m.text);
+    else if(m.type==='ready'){if(wReady)wReady.res(m.cfg)}
+    else{const p=wWait.get(m.id);if(p){wWait.delete(m.id);m.type==='error'?p.rej(new Error(m.msg)):p.res(m)}else if(m.type==='error'&&wReady){const r=wReady;wReady=null;r.rej(new Error(m.msg))}}};
+  W.onerror=e=>{const er=new Error(e.message||'speech worker failed to start');if(wReady){const r=wReady;wReady=null;r.rej(er)}wWait.forEach(p=>p.rej(er));wWait.clear();W=null};
+  return W}
+function loadModel(){if(wReady)return wReady.p;let res,rej;const p=new Promise((a,b)=>{res=a;rej=b});wReady={p,res,rej};
+  try{wkr().postMessage({type:'load',webgpu:!!navigator.gpu})}catch(e){wReady=null;return Promise.reject(e)}return p}
+function runW(audio){const id=++wSeq;return new Promise((res,rej)=>{wWait.set(id,{res,rej});wkr().postMessage({type:'run',id,audio},[audio.buffer])})}
+async function to16k(blob){const ab=await blob.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+  let buf;try{buf=await new Promise((res,rej)=>{const pr=ac.decodeAudioData(ab,res,rej);if(pr&&pr.catch)pr.catch(rej)})}finally{try{ac.close()}catch(e){}}
+  const len=Math.max(1,Math.ceil(buf.duration*16000));const oc=new OfflineAudioContext(1,len,16000);const src=oc.createBufferSource();src.buffer=buf;src.connect(oc.destination);src.start();
+  return (await oc.startRendering()).getChannelData(0)}
+async function* recParts(r){const bs=[];for(const k of r.chunks){const b=await getBlob(k);if(b)bs.push(b)}yield{audio:await to16k(new Blob(bs,{type:r.mime})),off:0}}
+const audioRecs=()=>S?S.recordings.filter(r=>r.audio&&r.chunks.length):[];
+function cleanState(){if(!S)return;const ar=audioRecs(),c=S.clean,secs=ar.reduce((a,r)=>a+((r.end||Date.now())-r.start)/1000,0);
+  $('cleanState').textContent=!ar.length?'no audio yet':c&&c.upto>=Math.max(...ar.map(r=>r.end||Date.now()))-1500?`✓ ready · ${c.segs.length} lines`:c?'newer audio since last run':`${mmss(secs)} of audio`}
+async function makeClean(){
+  if(cleanBusy||!S)return;const S0=S;
+  if(rec){stopRec();await new Promise(r=>setTimeout(r,1000))}
+  const recs=audioRecs();if(!recs.length){cleanMsg('No audio recording in this walk yet (audio is recorded from v2.8 on).');if(listenWant)startListening();return}
+  cleanBusy=true;keepAwake();$('bClean').disabled=true;const t0=Date.now();
+  try{
+    cleanMsg('Getting the speech model ready…');const cfg=await loadModel();
+    const total=recs.reduce((a,r)=>a+((r.end||r.start)-r.start)/1000,0);let done=0;const segs=[];let prevEnd=0;
+    for(const r of recs){const skipBefore=prevEnd&&r.start<prevEnd?prevEnd:0;prevEnd=r.end||r.start;
+      for await(const part of recParts(r)){const n=part.audio.length/16000,WIN=600,OV=5;
+        for(let s0=0;s0<n;s0+=WIN){const a=Math.max(0,s0-(s0?OV:0)),b=Math.min(n,s0+WIN);
+          const el=(Date.now()-t0)/1000,pct=total?done/total:0;
+          cleanMsg(`Transcribing R${pad2(r.n)} with ${cfg.label}: ${mmss(done)} of ${mmss(total)} done${pct>.05?` · about ${mmss(el/pct*(1-pct))} left`:''}… (keep the app open)`);
+          const out=await runW(part.audio.slice(Math.floor(a*16000),Math.floor(b*16000)));
+          for(const c of out.chunks){const st=a+((c.ts&&c.ts[0]!=null)?c.ts[0]:0);if(s0&&st<s0-.3)continue;const text=(c.text||'').trim();if(!text)continue;
+            const rel=part.off+st,en=a+((c.ts&&c.ts[1]!=null)?c.ts[1]:(c.ts&&c.ts[0]||0)+2);if(skipBefore&&r.start+(part.off+(st+en)/2)*1000<skipBefore)continue;segs.push({t:Math.round(r.start+rel*1000),rec:r.n,rel:Math.round(rel),text})}
+          done+=b-s0}}}
+    S0.clean={at:Date.now(),model:cfg.label,segs,secs:Math.round(total),upto:Math.max(...recs.map(r=>r.end||r.start))};save();
+    cleanMsg(`Clean transcript ready: ${segs.length} lines from ${mmss(total)} of audio (${cfg.label}, took ${mmss((Date.now()-t0)/1000)}). It goes into every export from now on.`);
+  }catch(e){cleanMsg(`Couldn't finish the clean transcript: ${e.message}. ${navigator.onLine?'':'The first run needs signal to download the speech model. '}The audio is safe; try again.`)}
+  finally{cleanBusy=false;$('bClean').disabled=false;cleanState();if(listenWant&&S)startListening()}
+}
+$('bClean').onclick=makeClean;
+$('bCleanPrep').onclick=async()=>{if(cleanBusy)return;cleanBusy=true;$('bCleanPrep').disabled=true;keepAwake();
+  try{cleanMsg('Getting the speech model ready…');const cfg=await loadModel();cleanMsg(`Speech model ready on this iPad: ${cfg.label}. Clean transcripts now work with no signal.`)}
+  catch(e){cleanMsg(`Couldn't download the speech model: ${e.message}. It needs signal (Wi-Fi is best) the first time.`)}
+  finally{cleanBusy=false;$('bCleanPrep').disabled=false}};
+const cleanTxt=()=>S.clean?S.clean.segs.map(x=>`[${clock(x.t)} R${pad2(x.rec)} +${mmss(x.rel)}] ${x.text}`).join('\n'):'';
+
 /* ---------- sessions ---------- */
 async function showHome(){
   if(rec)stopRec();closePop();closeDrawer();
@@ -858,7 +922,7 @@ function summaryMd(){
 `- Walk sheets.pdf: ${S.pages.length} sheet(s) (${S.pages.filter(p=>kindOf(p)==='note').length} notes, ${S.photos.length} photo, 1 map); typed notes and captions in notes/sheet-NN.txt`,
 ...S.pages.map((p,i)=>'  - '+sheetLabel(p,i)+(photoOf(p)&&photoOf(p).head!=null?` facing ${card(photoOf(p).head)}`:'')+(p.strokes.length?' (marked up)':'')),
 `- ${S.recordings.length} recording(s), ${mmss(dur)} total${S.recordings.length?' (audio files are in the full export only)':''}`,
-`- transcript.txt: ${S.transcript.filter(x=>x.kind!=='photo').length} spoken line(s), ${S.photos.length} photo marker(s), ${S.transcript.filter(x=>x.flag).length} flagged for follow-up`,
+(S.clean?`- clean-transcript.txt: ${S.clean.segs.length} line(s) from the full audio (${S.clean.model}). **This is the accurate record of what was said; use it first.**\n`:'')+`- transcript.txt (live, rough): ${S.transcript.filter(x=>x.kind!=='photo').length} spoken line(s), ${S.photos.length} photo marker(s), ${S.transcript.filter(x=>x.flag).length} flagged for follow-up`,
 `- ${S.marks.length} mark(s), ${S.track.length} GPS point(s): gps-track.geojson`,
 `- session.json: the raw data`,'');
   L.push('## Timeline (everything in the order it happened)');
@@ -873,7 +937,8 @@ function summaryMd(){
   const pu=punchItems();if(pu.length){L.push('','## Punch list (commitments and requests picked out of the conversation)','ME = something I said I would do · ASKED = something the customer asked for · ⚑ = a line I flagged. Treat these as scope and follow-up items for the quote; confirm any that read oddly (speech-to-text).');
     pu.forEach(p=>L.push(`- [${p.x.done?'x':' '}] ${p.kind==='FLAG'?'⚑':p.kind} [${clock(p.x.t)}] ${p.text}`))}
   const fl=S.transcript.filter(x=>x.flag);if(fl.length){L.push('','## ⚑ Flagged for follow-up (ask me about these)');fl.forEach(x=>L.push(`- [${clock(x.t)}] ${x.text}`))}
-  L.push('','## Full transcript',S.transcript.length?S.transcript.map(x=>`[${clock(x.t)}]${x.flag?' ⚑':''} ${x.text}`).join('\n'):'(no transcript)');
+  if(S.clean)L.push('','## Clean transcript (Whisper, from the full audio – the accurate record; use this first)',`Made ${new Date(S.clean.at).toLocaleString()} with ${S.clean.model} from ${mmss(S.clean.secs)} of audio. Times are clock time · recording · offset.`,cleanTxt());
+  L.push('',S.clean?'## Live transcript (rough, typed by iPad dictation during the walk – flags ⚑ came from here)':'## Full transcript',S.transcript.length?S.transcript.map(x=>`[${clock(x.t)}]${x.flag?' ⚑':''} ${x.text}`).join('\n'):'(no transcript)');
   return L.join('\n');
 }
 function geojson(){
@@ -893,6 +958,7 @@ async function doExport(full){
     const cv=[];for(let i=0;i<S.pages.length;i++){msg.textContent=`Sheet ${i+1} of ${S.pages.length}…`;cv.push(await sheetCanvas(S.pages[i]))}
     msg.textContent='Building the sheets PDF…';F.push({name:base+'Walk sheets.pdf',data:await makePdf(cv),t:S.created});
     S.pages.forEach((p,i)=>{if(p.text)F.push({name:base+`notes/sheet-${pad2(i+1)}.txt`,data:p.text})});
+    if(S.clean)F.push({name:base+'clean-transcript.txt',data:`Clean transcript – ${S.clean.model}, made ${new Date(S.clean.at).toLocaleString()} from ${mmss(S.clean.secs)} of audio\n\n`+cleanTxt()});
     F.push({name:base+'transcript.txt',data:S.transcript.map(x=>`[${clock(x.t)}${x.rec?` R${pad2(x.rec)} +${mmss(x.rel)}`:''}]${x.flag?' ⚑ FOLLOW UP':''} ${x.text}`).join('\n')||'(no transcript)'});
     F.push({name:base+'gps-track.geojson',data:geojson()});
     if(full)for(const r of S.recordings){msg.textContent=`Recording R${pad2(r.n)}…`;const bs=[];for(const k of r.chunks){const b=await getBlob(k);if(b)bs.push(b)}if(bs.length)F.push({name:base+`recordings/R${pad2(r.n)}.${/webm/.test(r.mime)?'webm':r.audio?'m4a':'mp4'}`,data:new Blob(bs,{type:r.mime}),t:r.start})}
@@ -904,13 +970,13 @@ async function doExport(full){
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();msg.textContent+=' Downloaded.';
   }catch(e){msg.textContent='Export failed: '+e.message}finally{if(listenWant&&S)startListening()}
 }
-$('bExport').onclick=()=>{if(!S)return;closePop();$('expMsg').textContent='';$('exp').classList.remove('hide')};
+$('bExport').onclick=()=>{if(!S)return;closePop();$('expMsg').textContent='';if(!cleanBusy)cleanMsg('');cleanState();$('exp').classList.remove('hide')};
 $('bExpClose').onclick=()=>$('exp').classList.add('hide');
 $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.9';
+const APP_VERSION='3.0';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});

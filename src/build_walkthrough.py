@@ -38,9 +38,10 @@ sw = re.sub(r"const VERSION = '[^']*';", f"const VERSION = 'sitewalk-{ver}';", s
 open(f'{out}/index.html', 'w', encoding='utf-8').write(html.replace('__LOGO__', LOGO))
 open(f'{out}/sw.js', 'w', encoding='utf-8').write(sw)
 shutil.copy(f'{src_dir}/manifest.webmanifest', f'{out}/manifest.webmanifest')
+shutil.copy(f'{src_dir}/whisper-worker.js', f'{out}/whisper-worker.js')
 
 zp = os.path.join(os.path.dirname(os.path.abspath(out)), f'Site Walk v{ver} - upload to Netlify.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-    for f in ['index.html', 'sw.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']:
+    for f in ['index.html', 'sw.js', 'manifest.webmanifest', 'whisper-worker.js', 'icon-180.png', 'icon-192.png', 'icon-512.png']:
         z.write(f'{out}/{f}', f)
 print('built v' + ver, '->', zp)
