@@ -636,11 +636,11 @@ async function showPv(on){$('pv').classList.toggle('hide',!on);$('bCam').classLi
   if(on){placePv();if(!stream)await camOn()}else if(!rec&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;$('camMsg').classList.remove('hide');$('camMsg').textContent='Starting camera…'}}
 $('bCam').onclick=()=>{startCompass();showPv(!pvOn())};
 const OFFMSG='Camera, mic and GPS are off in this preview. They connect in the installed version.';
-async function camOn(){
+async function camOn(withAudio){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('camMsg').textContent=FRAMED?OFFMSG:'This browser can’t reach the camera here. Open the app from its https address in Safari.';return false}
   try{
     if(stream)stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:{echoCancellation:true,noiseSuppression:true}});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:withAudio?{echoCancellation:true,noiseSuppression:false,autoGainControl:true}:false});
     cam.srcObject=stream;await cam.play().catch(()=>{});$('camMsg').classList.add('hide');startGps();return true;
   }catch(e){$('camMsg').textContent=FRAMED?OFFMSG:`Camera/mic not available (${e.name||e.message}). Allow Camera and Microphone for this site in Safari, then tap the camera button again.`;return false}
 }
@@ -648,7 +648,7 @@ $('bFlip').onclick=async()=>{if(rec){toast('Stop recording before switching came
 const pickMime=()=>{if(!window.MediaRecorder)return null;for(const m of ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
 $('bRec').onclick=async()=>{
   if(rec){stopRec();return}
-  if(!stream&&!(await camOn())){if(FRAMED)toast('Recording is off in this preview. It connects in the installed version.');return}
+  if((!stream||!stream.getAudioTracks().length)&&!(await camOn(true))){if(FRAMED)toast('Recording is off in this preview. It connects in the installed version.');return}
   const mime=pickMime();if(mime===null){toast('Recording is not supported in this browser');return}
   try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:undefined)}catch(e){toast('Recorder error: '+e.message);return}
   recObj={id:uid(),n:S.recordings.length+1,start:Date.now(),end:null,mime:rec.mimeType||mime||'video/mp4',chunks:[],gps:gpsNow()};
@@ -665,6 +665,7 @@ function stopRec(){
   if(!rec)return;try{rec.requestData()}catch(e){}rec.stop();rec=null;clearInterval(recTimer);
   $('bRec').classList.remove('rec');$('recT').classList.add('hide');
   try{wake&&wake.release()}catch(e){}wake=null;setTimeout(()=>{recObj=null;counts()},600);toast('Recording saved');
+  setTimeout(()=>{if(!rec&&stream&&stream.getAudioTracks().length){if(pvOn())camOn(false);else{stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null}}},900);   // give the mic back to the live transcript
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)stopRec()});
 
@@ -680,20 +681,40 @@ function renderLive(){if(!S)return;const b=$('txBody');const atEnd=b.scrollTop+b
   const from=Math.max(0,S.transcript.length-60);
   b.innerHTML=S.transcript.slice(from).map((x,j)=>`<div class="tl${x.flag?' flag':''}${x.kind==='photo'?' ph':''}" data-i="${from+j}"><small>${clock(x.t)}</small>${esc(x.text)}</div>`).join('')+(interim?`<div class="tl"><i>${esc(interim)}</i></div>`:'')+(!S.transcript.length&&!interim?'<div class="tl"><i>Listening… speak normally. Photos you take show up here too.</i></div>':'');
   if(atEnd)b.scrollTop=b.scrollHeight;if(kindOf(S.pages[pg])==='map'){clearTimeout(renderLive.t);renderLive.t=setTimeout(()=>{if(S&&kindOf(S.pages[pg])==='map')drawGrid(gx)},400)}}
+/* Live speech-to-text, hardened for iPad Safari:
+   - iOS often ends a recognition session before it marks the last words "final"; those words used to be thrown away.
+     Now whatever is still on screen when a session ends is kept.
+   - sessions restart immediately (no gap), a watchdog restarts a stalled recogniser, and it restarts when the app comes back to the front.
+   - a session that has run 20 s without finalising is closed on purpose so iOS hands over the text before it can lose it.
+   - the camera preview no longer opens the microphone (that was cutting the recogniser off every time the camera opened). */
+let srT0=0,srSince=0,srLast=0;
+function commitSpeech(text){text=text.replace(/\s+/g,' ').trim();if(!text||!S)return;
+  const last=[...S.transcript].reverse().find(x=>x.kind!=='photo');
+  if(last&&Date.now()-last.t<4000){if(last.text===text)return;if(text.startsWith(last.text)&&last.auto){last.text=text;last.t=Date.now();save();return}}
+  const o=recObj;S.transcript.push({t:Date.now(),rec:o?o.n:null,rel:o?Math.round((Date.now()-o.start)/1000):null,text,gps:gpsNow()});save();if(curTab==='tx')renderTx()}
 function startTx(){
   if(!SR||sr)return;txWant=true;$('tx').classList.remove('hide');$('tx').classList.toggle('small',!txBig);$('txState').textContent='Listening';renderLive();
-  sr=new SR();sr.continuous=true;sr.interimResults=true;sr.lang=navigator.language||'en-US';
-  sr.onresult=e=>{interim='';
-    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
-      if(r.isFinal){const text=r[0].transcript.trim();if(text){const o=recObj;S.transcript.push({t:Date.now(),rec:o?o.n:null,rel:o?Math.round((Date.now()-o.start)/1000):null,text,gps:gpsNow()});save();if(curTab==='tx')renderTx()}}
-      else interim+=r[0].transcript}
+  try{sr=new SR()}catch(e){sr=null;return}
+  sr.continuous=true;sr.interimResults=true;sr.maxAlternatives=1;sr.lang=(navigator.language||'en-US').startsWith('en')?(navigator.language||'en-US'):'en-US';
+  srT0=Date.now();srSince=0;
+  sr.onresult=e=>{srLast=Date.now();let fin='',inter='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=' '+r[0].transcript;else inter+=' '+r[0].transcript}
+    if(fin.trim()){commitSpeech(fin);srSince=0}
+    interim=inter.trim();if(interim&&!srSince)srSince=Date.now();if(!interim)srSince=0;
     renderLive()};
   sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){txWant=false;txOn=false;$('bTx').classList.remove('on');$('txState').textContent='Blocked';toast('Transcript blocked: allow Microphone and Speech Recognition for this app in Settings',4500)}
-    else if(e.error==='network'){$('txState').textContent='Needs signal for speech-to-text'}};
-  sr.onend=()=>{sr=null;interim='';if(txWant)setTimeout(startTx,250)};
+    else if(e.error==='network'){$('txState').textContent='Needs signal for speech-to-text'}
+    else if(e.error==='audio-capture'){$('txState').textContent='Mic busy – retrying'}};
+  sr.onend=()=>{if(interim)commitSpeech(interim);interim='';sr=null;srSince=0;renderLive();
+    if(txWant){const quick=Date.now()-srT0<1000;setTimeout(()=>{if(txWant&&!sr)startTx()},quick?600:0)}};
   try{sr.start()}catch(e){sr=null}
 }
-function stopTx(){txWant=false;if(sr){try{sr.stop()}catch(e){}}sr=null;interim='';$('txState').textContent='Stopped';setTimeout(()=>{if(!txWant)$('tx').classList.add('hide')},1200)}
+setInterval(()=>{if(!txWant)return;
+  if(!sr){startTx();return}
+  if(srSince&&Date.now()-srSince>20000){srSince=0;try{sr.stop()}catch(e){}}   // force iOS to hand over long unfinalised speech
+},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&txWant&&!sr)startTx()});
+function stopTx(){txWant=false;if(interim)commitSpeech(interim);interim='';if(sr){const r=sr;r.onresult=null;try{r.stop()}catch(e){}}sr=null;renderLive();$('txState').textContent='Stopped';setTimeout(()=>{if(!txWant)$('tx').classList.add('hide')},1200)}
 
 /* ---------- photos ---------- */
 $('bShot').onclick=async()=>{
@@ -876,7 +897,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='2.6';
+const APP_VERSION='2.7';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
