@@ -356,16 +356,16 @@ function drawFrame(x,P){
   const rw=w3+tw+30,rx=PW-8-rw;x.fillStyle='#f7f9f8ee';x.fillRect(rx,y-5,rw,lh+10);
   x.fillStyle='#3e5a37';x.font=F1;x.fillText(t3,rx+10,y+lh/2);
   const tx=rx+20+w3;x.fillStyle=tagCol;rr(x,tx,y+2,tw,lh-4,6);x.fill();x.fillStyle='#fff';x.font=FT;x.textAlign='center';x.fillText(tag,tx+tw/2,y+lh/2+.5);x.textAlign='left';
-  // ---- bottom right: Site Walk · powered by [MYND PALACE logo], same quiet style ----
+  // ---- bottom right: [cube mark] Site Walk · powered by Mynd Palace, same quiet style ----
   const is=26,by=PH-14-is;x.font='800 15px -apple-system,system-ui,sans-serif';const sw=x.measureText('Site Walk').width;
-  x.font='600 10.5px -apple-system,system-ui,sans-serif';const pw2=x.measureText('powered by ').width;const mh=36,mw=mh*(MYND.naturalWidth||420)/(MYND.naturalHeight||203);
-  const bw=(is+8)*.9+24+Math.max(sw,pw2)+8+mw+8,bx=PW-8-bw;
+  x.font='600 10.5px -apple-system,system-ui,sans-serif';const pw2=x.measureText('powered by ').width;x.font='700 10.5px -apple-system,system-ui,sans-serif';const mw=x.measureText('Mynd Palace').width;
+  const bw=(is+8)*.9+24+Math.max(sw,pw2+mw)+10,bx=PW-8-bw;
   x.fillStyle='#f7f9f8ee';x.fillRect(bx,by-10,bw,is+20);
   // icon: the MYND PALACE cube mark (same as the Home Screen icon)
   const ix=bx+8,iy=by-4,cw=(is+8)*(CUBE.naturalWidth||612)/(CUBE.naturalHeight||679);if(CUBE.complete&&CUBE.naturalWidth)x.drawImage(CUBE,ix,iy,cw,is+8);
   const qx=ix+cw+8;x.fillStyle='#3e5a37';x.font='800 15px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',qx,by+8);
   x.fillStyle='#5b7a52';x.font='600 10.5px -apple-system,system-ui,sans-serif';x.fillText('powered by',qx,by+21);
-  if(MYND.complete&&MYND.naturalWidth)x.drawImage(MYND,qx+Math.max(sw,pw2)+8,by+is/2-mh/2,mw,mh);
+  x.fillStyle='#1f4fbf';x.font='700 10.5px -apple-system,system-ui,sans-serif';x.fillText('Mynd Palace',qx+pw2,by+21);
   x.restore();
 }
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
@@ -972,7 +972,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.2';
+const APP_VERSION='3.3';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
