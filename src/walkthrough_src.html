@@ -228,7 +228,7 @@ const pad2=n=>String(n).padStart(2,'0');
 const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600);return (h?h+':':'')+pad2(Math.floor(s/60)%60)+':'+pad2(s%60)};
 const FRAMED=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const LOGO=new Image();LOGO.src=LOGO_SRC;const MYND=new Image();MYND.onload=()=>{if(typeof S!=='undefined'&&S)drawGrid(gx)};MYND.src='data:image/png;base64,__MYND__';$('homeLogo').src=LOGO_SRC;
+const LOGO=new Image();LOGO.src=LOGO_SRC;const MYND=new Image();MYND.onload=()=>{if(typeof S!=='undefined'&&S)drawGrid(gx)};MYND.src='data:image/png;base64,__MYND__';const CUBE=new Image();CUBE.onload=MYND.onload;CUBE.src='data:image/png;base64,__CUBE__';$('homeLogo').src=LOGO_SRC;
 
 /* ---------- in-app dialogs ---------- */
 let dlgDone=null;
@@ -359,15 +359,11 @@ function drawFrame(x,P){
   // ---- bottom right: Site Walk · powered by [MYND PALACE logo], same quiet style ----
   const is=26,by=PH-14-is;x.font='800 15px -apple-system,system-ui,sans-serif';const sw=x.measureText('Site Walk').width;
   x.font='600 10.5px -apple-system,system-ui,sans-serif';const pw2=x.measureText('powered by ').width;const mh=36,mw=mh*(MYND.naturalWidth||420)/(MYND.naturalHeight||203);
-  const bw=is+18+Math.max(sw,pw2)+8+mw+8,bx=PW-8-bw;
+  const bw=(is+8)*.9+24+Math.max(sw,pw2)+8+mw+8,bx=PW-8-bw;
   x.fillStyle='#f7f9f8ee';x.fillRect(bx,by-10,bw,is+20);
-  // icon: footsteps winding to a map pin on a mini iso grid
-  const ix=bx+8,iy=by,u=is/36;x.save();rr(x,ix,iy,is,is,6);x.clip();x.fillStyle='#fff';x.fillRect(ix,iy,is,is);
-  x.strokeStyle='#b4cbc6';x.lineWidth=.7;x.beginPath();for(let i=0;i<=6;i++){x.moveTo(ix+i*6*u,iy);x.lineTo(ix+i*6*u,iy+is)}for(let j=-8;j<=8;j++){const yy=iy+is/2+j*6.93*u;x.moveTo(ix,yy+is/2*.577);x.lineTo(ix+is,yy-is/2*.577);x.moveTo(ix,yy-is/2*.577);x.lineTo(ix+is,yy+is/2*.577)}x.stroke();
-  x.fillStyle='#1f4fbf';[[5,31],[10,27],[13,22],[11,17],[15,13]].forEach(([a,b])=>{x.beginPath();x.ellipse(ix+a*u,iy+b*u,1.6*u,2.4*u,.5,0,7);x.fill()});
-  const px=ix+25*u,py=iy+15*u;x.fillStyle='#d93a2f';x.beginPath();x.arc(px,py-3*u,6.5*u,Math.PI*.85,Math.PI*.15);x.lineTo(px,py+10*u);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(px,py-3*u,2.4*u,0,7);x.fill();x.restore();
-  x.strokeStyle='#a9cc9b';x.lineWidth=1;rr(x,ix,iy,is,is,6);x.stroke();
-  const qx=ix+is+10;x.fillStyle='#3e5a37';x.font='800 15px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',qx,by+8);
+  // icon: the MYND PALACE cube mark (same as the Home Screen icon)
+  const ix=bx+8,iy=by-4,cw=(is+8)*(CUBE.naturalWidth||612)/(CUBE.naturalHeight||679);if(CUBE.complete&&CUBE.naturalWidth)x.drawImage(CUBE,ix,iy,cw,is+8);
+  const qx=ix+cw+8;x.fillStyle='#3e5a37';x.font='800 15px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',qx,by+8);
   x.fillStyle='#5b7a52';x.font='600 10.5px -apple-system,system-ui,sans-serif';x.fillText('powered by',qx,by+21);
   if(MYND.complete&&MYND.naturalWidth)x.drawImage(MYND,qx+Math.max(sw,pw2)+8,by+is/2-mh/2,mw,mh);
   x.restore();
@@ -976,7 +972,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.1';
+const APP_VERSION='3.2';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});

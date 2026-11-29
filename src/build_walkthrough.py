@@ -22,13 +22,10 @@ logo = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGBA')
 small = logo.resize((720, round(logo.size[1] * 720 / logo.size[0])), Image.LANCZOS)
 b = io.BytesIO(); small.save(b, 'PNG', optimize=True); LOGO = base64.b64encode(b.getvalue()).decode()
 
-# gear icon: left part of the wordmark
-a = logo.split()[3]; H = logo.size[1]
-cols = [x for x in range(0, 260) if max(a.crop((x, 0, x + 1, H)).getdata()) > 40]
-gear = logo.crop((cols[0], 0, max(c for c in cols if c < 220) + 1, H)); gear = gear.crop(gear.getbbox())
+# app icon (Home Screen): the MYND PALACE cube mark (src/mynd-cube-large.png, cut from mynd-palace-logo.pdf) on white
+cube = Image.open(f'{src_dir}/mynd-cube-large.png').convert('RGBA')
 for n in (180, 192, 512):
-    bg = Image.new('RGBA', (n, n), (255, 255, 255, 255)); s = int(n * .72)
-    g = gear.resize((s, int(s * gear.size[1] / gear.size[0])), Image.LANCZOS)
+    bg = Image.new('RGBA', (n, n), (255, 255, 255, 255)); g = cube.copy(); g.thumbnail((int(n * .78), int(n * .78)), Image.LANCZOS)
     bg.alpha_composite(g, ((n - g.size[0]) // 2, (n - g.size[1]) // 2)); bg.convert('RGB').save(f'{out}/icon-{n}.png', optimize=True)
 
 html = open(f'{src_dir}/walkthrough_src.html', encoding='utf-8').read()
@@ -36,7 +33,7 @@ ver = re.search(r"APP_VERSION='([\d.]+)'", html).group(1)
 sw = open(f'{src_dir}/sw.js', encoding='utf-8').read()
 sw = re.sub(r"const VERSION = '[^']*';", f"const VERSION = 'sitewalk-{ver}';", sw)   # keep cache name in step
 MYND = base64.b64encode(open(f'{src_dir}/mynd-palace-logo.png', 'rb').read()).decode()   # MYND PALACE badge (from mynd-palace-logo.pdf)
-open(f'{out}/index.html', 'w', encoding='utf-8').write(html.replace('__LOGO__', LOGO).replace('__MYND__', MYND))
+open(f'{out}/index.html', 'w', encoding='utf-8').write(html.replace('__LOGO__', LOGO).replace('__MYND__', MYND).replace('__CUBE__', base64.b64encode(open(f'{src_dir}/mynd-cube.png', 'rb').read()).decode()))
 open(f'{out}/sw.js', 'w', encoding='utf-8').write(sw)
 shutil.copy(f'{src_dir}/manifest.webmanifest', f'{out}/manifest.webmanifest')
 shutil.copy(f'{src_dir}/whisper-worker.js', f'{out}/whisper-worker.js')
