@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Site Walk">
-<title>Site Walk · powered by Mind Palace</title>
+<title>Site Walk · powered by Mynd Palace</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -186,7 +186,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 <div class="modal hide" id="home">
   <div class="card">
     <div class="logoCard"><img id="homeLogo" alt="Midwest Process"></div>
-    <h1>Site Walk</h1><p style="margin:-2px 0 14px">powered by Mind Palace</p>
+    <h1>Site Walk</h1><p style="margin:-2px 0 14px">powered by <img src="data:image/png;base64,__MYND__" alt="Mynd Palace" style="height:34px;vertical-align:middle"></p>
     <div style="display:flex;gap:8px"><button id="bStart" class="on" style="flex:1">＋ New walk</button><button id="bHomeX" style="flex:1">Back to notepad</button></div>
     <h2>Saved walks</h2>
     <div id="sessList"></div>
@@ -228,7 +228,7 @@ const pad2=n=>String(n).padStart(2,'0');
 const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600);return (h?h+':':'')+pad2(Math.floor(s/60)%60)+':'+pad2(s%60)};
 const FRAMED=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const LOGO=new Image();LOGO.src=LOGO_SRC;$('homeLogo').src=LOGO_SRC;
+const LOGO=new Image();LOGO.src=LOGO_SRC;const MYND=new Image();MYND.onload=()=>{if(typeof S!=='undefined'&&S)drawGrid(gx)};MYND.src='data:image/png;base64,__MYND__';$('homeLogo').src=LOGO_SRC;
 
 /* ---------- in-app dialogs ---------- */
 let dlgDone=null;
@@ -356,11 +356,11 @@ function drawFrame(x,P){
   const rw=w3+tw+30,rx=PW-8-rw;x.fillStyle='#f7f9f8ee';x.fillRect(rx,y-5,rw,lh+10);
   x.fillStyle='#3e5a37';x.font=F1;x.fillText(t3,rx+10,y+lh/2);
   const tx=rx+20+w3;x.fillStyle=tagCol;rr(x,tx,y+2,tw,lh-4,6);x.fill();x.fillStyle='#fff';x.font=FT;x.textAlign='center';x.fillText(tag,tx+tw/2,y+lh/2+.5);x.textAlign='left';
-  // ---- bottom right: Site Walk · powered by Mind Palace, same quiet style ----
+  // ---- bottom right: Site Walk · powered by [MYND PALACE logo], same quiet style ----
   const is=26,by=PH-14-is;x.font='800 15px -apple-system,system-ui,sans-serif';const sw=x.measureText('Site Walk').width;
-  x.font='600 10.5px -apple-system,system-ui,sans-serif';const pw2=x.measureText('powered by ').width;x.font='700 10.5px -apple-system,system-ui,sans-serif';const mw=x.measureText('Mind Palace').width;
-  const bw=is+18+Math.max(sw,pw2+mw)+12,bx=PW-8-bw;
-  x.fillStyle='#f7f9f8ee';x.fillRect(bx,by-5,bw,is+10);
+  x.font='600 10.5px -apple-system,system-ui,sans-serif';const pw2=x.measureText('powered by ').width;const mh=36,mw=mh*(MYND.naturalWidth||420)/(MYND.naturalHeight||203);
+  const bw=is+18+Math.max(sw,pw2)+8+mw+8,bx=PW-8-bw;
+  x.fillStyle='#f7f9f8ee';x.fillRect(bx,by-10,bw,is+20);
   // icon: footsteps winding to a map pin on a mini iso grid
   const ix=bx+8,iy=by,u=is/36;x.save();rr(x,ix,iy,is,is,6);x.clip();x.fillStyle='#fff';x.fillRect(ix,iy,is,is);
   x.strokeStyle='#b4cbc6';x.lineWidth=.7;x.beginPath();for(let i=0;i<=6;i++){x.moveTo(ix+i*6*u,iy);x.lineTo(ix+i*6*u,iy+is)}for(let j=-8;j<=8;j++){const yy=iy+is/2+j*6.93*u;x.moveTo(ix,yy+is/2*.577);x.lineTo(ix+is,yy-is/2*.577);x.moveTo(ix,yy-is/2*.577);x.lineTo(ix+is,yy+is/2*.577)}x.stroke();
@@ -369,7 +369,7 @@ function drawFrame(x,P){
   x.strokeStyle='#a9cc9b';x.lineWidth=1;rr(x,ix,iy,is,is,6);x.stroke();
   const qx=ix+is+10;x.fillStyle='#3e5a37';x.font='800 15px -apple-system,system-ui,sans-serif';x.fillText('Site Walk',qx,by+8);
   x.fillStyle='#5b7a52';x.font='600 10.5px -apple-system,system-ui,sans-serif';x.fillText('powered by',qx,by+21);
-  x.fillStyle='#1f4fbf';x.font='700 10.5px -apple-system,system-ui,sans-serif';x.fillText('Mind Palace',qx+pw2,by+21);
+  if(MYND.complete&&MYND.naturalWidth)x.drawImage(MYND,qx+Math.max(sw,pw2)+8,by+is/2-mh/2,mw,mh);
   x.restore();
 }
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
@@ -856,7 +856,7 @@ $('sessList').onclick=async e=>{
 const walkName=s=>'Walk · '+new Date(s.created).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 function newWalk(){
   if(rec)stopRec();
-  const s={id:uid(),created:Date.now(),pages:[],photos:[],recordings:[],transcript:[],marks:[],track:[],app:'Site Walk (Mind Palace) '+APP_VERSION};
+  const s={id:uid(),created:Date.now(),pages:[],photos:[],recordings:[],transcript:[],marks:[],track:[],app:'Site Walk (Mynd Palace) '+APP_VERSION};
   s.pages.push({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});
   ensureSheets(s);putSess(s);openSess(s);
 }
@@ -911,12 +911,12 @@ const gstr=g=>g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} (±${g.acc} m)`:'no fi
 function summaryMd(){
   const L=[];const d=new Date(S.created);const dur=S.recordings.reduce((a,r)=>a+((r.end||r.start)-r.start)/1000,0);
   L.push(`# Site Walk – field briefing for Claude`,'',
-`Claude, this is a site walk I captured with **Site Walk (powered by Mind Palace)** on ${d.toLocaleString()}. Treat this whole bundle as the opening brief for a new Quote Development job. Everything I saw, said, sketched and photographed on site is in here.`,'',
+`Claude, this is a site walk I captured with **Site Walk (powered by Mynd Palace)** on ${d.toLocaleString()}. Treat this whole bundle as the opening brief for a new Quote Development job. Everything I saw, said, sketched and photographed on site is in here.`,'',
 `## What to do with it`,
 `1. Read everything below and every file in this bundle. **Walk sheets.pdf** has every sheet in order: my notes and sketches, each photo on its own sheet with my markup drawn on it (numbered P01, P02…, stamped with time, GPS and the direction I was facing), and the walk map with my GPS path and numbered photo pins. Each photo is also a marker in the transcript, so you can tie what was said to what I was looking at. Lines I flagged ⚑ during the walk are things I want followed up.`,
 `2. Work out from it: the customer and site, the project name and quote # if they were said or written, the scope, equipment and tags, line sizes and routes, tie points (TP1… in product-flow order), elevations and dimensions, existing vs new, and anything the customer asked for or ruled out.`,
 `3. Give me a short scope summary and a list of open questions (anything missing, unclear or in conflict) before building anything.`,
-`4. Then build the Mind Palace v3.0 model per the project standard, and carry on with the parts list, drawings and quote as usual.`,
+`4. Then build the Mynd Palace model (Mind Palace v3.0 project standard) per the project standard, and carry on with the parts list, drawings and quote as usual.`,
 `GPS positions are only good to the ± metres shown: use them for building and area context, not pipe position.`,'',
 `## What's in this bundle`,
 `- Walk sheets.pdf: ${S.pages.length} sheet(s) (${S.pages.filter(p=>kindOf(p)==='note').length} notes, ${S.photos.length} photo, 1 map); typed notes and captions in notes/sheet-NN.txt`,
@@ -976,7 +976,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.0';
+const APP_VERSION='3.1';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});

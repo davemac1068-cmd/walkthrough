@@ -1,7 +1,7 @@
 {
-  "name": "Site Walk · powered by Mind Palace",
+  "name": "Site Walk · powered by Mynd Palace",
   "short_name": "Site Walk",
-  "description": "Midwest Process site-walk sketch pad, camera, recording and GPS for Mind Palace quotes",
+  "description": "Midwest Process site-walk sketch pad, camera, recording and GPS for Mynd Palace quotes",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
