@@ -860,7 +860,7 @@ $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
 function openSess(s){
   ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
-  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();if(SR)$('tx').classList.remove('hide');renderLive();startGps();listenWant=true;startListening();
+  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();   /* transcript panel stays hidden (mic + transcript still run); the transcript button shows it */listenWant=true;startListening();
   pref('last',S.id);
 }
 $('bHome').onclick=showHome;
@@ -972,7 +972,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.3';
+const APP_VERSION='3.4';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
