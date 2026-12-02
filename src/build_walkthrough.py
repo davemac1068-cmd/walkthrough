@@ -27,6 +27,7 @@ cube = Image.open(f'{src_dir}/mynd-cube-large.png').convert('RGBA')
 for n in (180, 192, 512):
     bg = Image.new('RGBA', (n, n), (255, 255, 255, 255)); g = cube.copy(); g.thumbnail((int(n * .78), int(n * .78)), Image.LANCZOS)
     bg.alpha_composite(g, ((n - g.size[0]) // 2, (n - g.size[1]) // 2)); bg.convert('RGB').save(f'{out}/icon-{n}.png', optimize=True)
+import shutil as _sh; _sh.copy(f'{out}/icon-180.png', f'{out}/apple-touch-icon.png')   # iOS also looks for /apple-touch-icon.png by name
 bg = Image.new('RGBA', (512, 512), (255, 255, 255, 255)); g = cube.copy(); g.thumbnail((300, 300), Image.LANCZOS)   # maskable: cube inside the safe zone
 bg.alpha_composite(g, ((512 - g.size[0]) // 2, (512 - g.size[1]) // 2)); bg.convert('RGB').save(f'{out}/icon-maskable-512.png', optimize=True)
 
@@ -42,6 +43,6 @@ shutil.copy(f'{src_dir}/whisper-worker.js', f'{out}/whisper-worker.js')
 
 zp = os.path.join(os.path.dirname(os.path.abspath(out)), f'Site Walk v{ver} - upload to Netlify.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-    for f in ['index.html', 'sw.js', 'manifest.webmanifest', 'whisper-worker.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']:
+    for f in ['index.html', 'sw.js', 'manifest.webmanifest', 'whisper-worker.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']:
         z.write(f'{out}/{f}', f)
 print('built v' + ver, '->', zp)
