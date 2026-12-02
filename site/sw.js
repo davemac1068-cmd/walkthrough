@@ -1,5 +1,5 @@
 /* MWP Site Walk – offline cache. Change VERSION to push an update. */
-const VERSION = 'sitewalk-3.5';
+const VERSION = 'sitewalk-3.6';
 const LIBS = 'sitewalk-libs';          // speech-model code from the CDN; kept across app updates
 const FILES = ['./', './index.html', './manifest.webmanifest', './whisper-worker.js', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {

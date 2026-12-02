@@ -157,7 +157,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <button class="tab" id="tabR" aria-label="Open capture tools"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="ld" id="tabDot"></span></button>
   <button id="bCam" aria-label="Camera preview"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="bShot" aria-label="Take photo"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></button>
-  <button id="bRec" aria-label="Listening: audio recording + live transcript (tap to pause / resume)"><span class="recdot"></span></button>
+  <button id="bRec" aria-label="Record: audio + transcript (tap to start / stop)"><span class="recdot"></span></button>
   <span id="recT" class="hide"></span>
   <button id="bTx" aria-label="Show / hide the live transcript"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
   <button id="bFlip" aria-label="Switch front/back camera"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5l2 2M20 12a8 8 0 01-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></button>
@@ -663,7 +663,7 @@ $('bFlip').onclick=async()=>{facing=facing==='environment'?'user':'environment';
 /* ---------- listening: audio recording + live transcript, on from the moment the app opens ----------
    Audio only (the camera is for still photos). The recording is the master copy of what was said;
    the live transcript runs beside it. Tap the red button to pause / resume both. */
-let listenWant=true,aStream=null;
+let listenWant=false,aStream=null;   /* v3.6: recording is manual – the record button starts / stops it */
 const pickAudioMime=()=>{if(!window.MediaRecorder)return null;for(const m of ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
 function setListenUI(){const on=!!rec;$('bRec').classList.toggle('rec',on);$('recT').classList.toggle('hide',!on);$('tabDot').classList.toggle('on',on)}
 async function startListening(){
@@ -697,10 +697,14 @@ function stopRec(){
   clearTimeout(rotT);if(!rec)return;const r=rec;rec=null;try{r.requestData()}catch(e){}try{r.stop()}catch(e){}clearInterval(recTimer);setListenUI();
   setTimeout(()=>{if(!rec)recObj=null;counts()},600);
 }
-function pauseListening(){listenWant=false;stopRec();stopTx();if(aStream){aStream.getTracks().forEach(t=>t.stop());aStream=null}try{wake&&wake.release()}catch(e){}wake=null;toast('Listening paused · tap the red button to resume',1800)}
-$('bRec').onclick=async()=>{if(rec||txWant){pauseListening();return}listenWant=true;if(await startListening())toast('Listening · recording audio',1200)};
+function pauseListening(quiet){listenWant=false;stopRec();stopTx();clearTimeout(rotT);
+ /* release the microphone completely so the iPad's mic indicator goes out */
+ setTimeout(()=>{if(listenWant)return;if(aStream){aStream.getTracks().forEach(t=>t.stop());aStream=null}if(sr){try{sr.abort()}catch(e){}sr=null}
+  if(stream)stream.getAudioTracks().forEach(t=>{t.stop();stream.removeTrack(t)})},700);
+ try{wake&&wake.release()}catch(e){}wake=null;if(!quiet)toast('Recording off · mic released',1500)}
+$('bRec').onclick=async()=>{if(rec||txWant){pauseListening();return}listenWant=true;if(await startListening())toast('Recording · audio + transcript',1200);else listenWant=false};
 // iOS can refuse mic / speech / compass / screen-awake until the first touch: retry on every touch until it's all running
-document.addEventListener('pointerdown',()=>{startCompass();if(listenWant&&S&&(!rec||!sr))startListening();keepAwake()},true);
+document.addEventListener('pointerdown',()=>{startCompass();if(listenWant&&S&&(!rec||!sr))startListening()},true);   /* only resumes a recording Dave started */
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRec();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;if(pvOn())showPv(false)}}else if(listenWant&&S){startListening()}});
 
 
@@ -873,7 +877,7 @@ $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
 function openSess(s){
   ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
-  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();   /* transcript panel stays hidden (mic + transcript still run); the transcript button shows it */listenWant=true;startListening();
+  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();   /* recording does not start by itself (v3.6); a new / reopened walk starts with the mic off */if(rec||txWant)pauseListening(true);
   pref('last',S.id);
 }
 $('bHome').onclick=showHome;
@@ -985,7 +989,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.5';
+const APP_VERSION='3.6';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
