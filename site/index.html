@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Site Walk">
 <title>Site Walk · powered by Mynd Palace</title>
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1b2228">
 <style>
@@ -39,6 +39,9 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 body.swap #strip{left:auto;right:calc(5px + env(safe-area-inset-right))}
 body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 .strip button{position:relative;min-width:0;min-height:0;width:34px;height:34px;padding:0;border-radius:8px;background:transparent;border-color:transparent;font-size:10px;line-height:1.05}
+.strip #bNotes,.strip #bSide,.strip #bTx,.strip #bDrawer{display:none}
+.strip .tab{display:none}.strip.col{padding:3px;gap:0}.strip.col>*:not(.tab){display:none}.strip.col .tab{display:flex;align-items:center;justify-content:center}
+.strip .tab .ld{position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#8fb3a8;display:none}.strip .tab .ld.on{display:block}
 .strip button.on{background:var(--blue);border-color:var(--blue)}
 .strip button.rec{background:transparent;border-color:transparent}
 .strip button:disabled{opacity:.35}
@@ -133,6 +136,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 <div id="padScroll"><div id="page"><canvas id="grid"></canvas><canvas id="ink"></canvas><canvas id="live"></canvas></div></div>
 
 <nav id="strip" class="strip" aria-label="Drawing tools">
+  <button class="tab" id="tabL" aria-label="Open drawing tools"><svg class="i" viewBox="0 0 24 24"><path d="M5 19l2-.5L17 8.5 15.5 7 5.5 17z"/><path d="M14 6l3 3"/></svg></button>
   <button data-tool="pen" class="on" aria-label="Pen"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
   <button data-tool="hi" aria-label="Highlighter"><svg class="i" viewBox="0 0 24 24"><path d="M9 15l-3 3v2h4l3-3"/><path d="M9 15l8-8 3 3-8 8z"/></svg></button>
   <button data-tool="er" aria-label="Eraser"><svg class="i" viewBox="0 0 24 24"><path d="M8 20h12"/><path d="M4 15l8-8 6 6-6 6H8z"/></svg></button>
@@ -150,6 +154,7 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <button id="bSide" aria-label="Swap strips left and right"><svg class="i" viewBox="0 0 24 24"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg></button>
 </nav>
 <nav id="cstrip" class="strip" aria-label="Capture tools">
+  <button class="tab" id="tabR" aria-label="Open capture tools"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="ld" id="tabDot"></span></button>
   <button id="bCam" aria-label="Camera preview"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="bShot" aria-label="Take photo"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></button>
   <button id="bRec" aria-label="Listening: audio recording + live transcript (tap to pause / resume)"><span class="recdot"></span></button>
@@ -344,7 +349,7 @@ function drawFrame(x,P){
   const lh=24,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=14;
   const F1='600 13px -apple-system,system-ui,sans-serif',F2='12px -apple-system,system-ui,sans-serif',FT='800 12px -apple-system,system-ui,sans-serif';
   const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
-  const t2=`${k==='photo'?'Photo':k==='map'?'Walk map · punch list':'Notes'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
+  const t2=`${k==='photo'?'Photo':k==='map'?'Walk map · punch list':'Sketch'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
   x.font=F1;const w1=x.measureText(t1).width;x.font=F2;const w2=x.measureText(t2).width;
   x.fillStyle='#f7f9f8ee';x.fillRect(8,y-5,lw+w1+w2+64,lh+10);
   if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,14,y,lw,lh);
@@ -614,7 +619,15 @@ $('bNotes').onclick=()=>{closePop();const n=$('notes');n.classList.toggle('hide'
 $('bNotesX').onclick=()=>{$('notes').classList.add('hide');$('bNotes').classList.remove('on')};
 const setSide=r=>{document.body.classList.toggle('swap',r);pref('side',r?'r':'l');placePv()};
 $('bSide').onclick=()=>{closePop();setSide(!document.body.classList.contains('swap'))};
-setSide(pref('side')==='r');
+setSide(false);
+/* strips fold into a small tab when not in use */
+let foldT=0;const popOpen=()=>!$('pop').classList.contains('hide');
+function fold(n,on){$(n).classList.toggle('col',on)}
+function armFold(){clearTimeout(foldT);foldT=setTimeout(()=>{if(popOpen()||pvOn()){armFold();return}fold('strip',true);fold('cstrip',true)},6000)}
+$('tabL').onclick=e=>{e.stopPropagation();fold('strip',false);armFold()};$('tabR').onclick=e=>{e.stopPropagation();fold('cstrip',false);armFold();if(pvOn())placePv()};
+['strip','cstrip'].forEach(n=>$(n).addEventListener('pointerdown',()=>armFold()));
+$('live').addEventListener('pointerdown',()=>{if(!popOpen()&&!pvOn()){fold('strip',true);fold('cstrip',true)}},true);
+fold('strip',true);fold('cstrip',true);
 const setZoom=z=>{const sc=$('padScroll');const cx=(sc.scrollLeft+sc.clientWidth/2)/Math.max(1,sc.scrollWidth),cy=(sc.scrollTop+sc.clientHeight/2)/Math.max(1,sc.scrollHeight);zoom=Math.min(4,Math.max(1,z));sizePage();sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2;sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2};
 const newPage=()=>{pg=insertSheet({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});showPage();save();toast(`Sheet ${pg+1}`,900)};
 function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':'S'+(pg+1);$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
@@ -635,7 +648,7 @@ function placePv(){const pv=$('pv'),sr=$('cstrip').getBoundingClientRect();const
   pv.style.top=Math.max(8,sr.top)+'px';if(left){pv.style.left='auto';pv.style.right=(innerWidth-sr.left+6)+'px'}else{pv.style.right='auto';pv.style.left=(sr.right+6)+'px'}}
 const pvOn=()=>!$('pv').classList.contains('hide');
 async function showPv(on){$('pv').classList.toggle('hide',!on);$('bCam').classList.toggle('on',on);
-  if(on){placePv();if(!stream)await camOn()}else if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;$('camMsg').classList.remove('hide');$('camMsg').textContent='Starting camera…'}}
+  if(on){placePv();if(!stream)await camOn()}}
 $('bCam').onclick=()=>{startCompass();showPv(!pvOn())};
 const OFFMSG='Camera, mic and GPS are off in this preview. They connect in the installed version.';
 async function camOn(withAudio){
@@ -652,7 +665,7 @@ $('bFlip').onclick=async()=>{facing=facing==='environment'?'user':'environment';
    the live transcript runs beside it. Tap the red button to pause / resume both. */
 let listenWant=true,aStream=null;
 const pickAudioMime=()=>{if(!window.MediaRecorder)return null;for(const m of ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
-function setListenUI(){const on=!!rec;$('bRec').classList.toggle('rec',on);$('recT').classList.toggle('hide',!on)}
+function setListenUI(){const on=!!rec;$('bRec').classList.toggle('rec',on);$('recT').classList.toggle('hide',!on);$('tabDot').classList.toggle('on',on)}
 async function startListening(){
   if(!S||!listenWant)return false;
   if(SR&&!sr)startTx();
@@ -688,7 +701,7 @@ function pauseListening(){listenWant=false;stopRec();stopTx();if(aStream){aStrea
 $('bRec').onclick=async()=>{if(rec||txWant){pauseListening();return}listenWant=true;if(await startListening())toast('Listening · recording audio',1200)};
 // iOS can refuse mic / speech / compass / screen-awake until the first touch: retry on every touch until it's all running
 document.addEventListener('pointerdown',()=>{startCompass();if(listenWant&&S&&(!rec||!sr))startListening();keepAwake()},true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRec()}else if(listenWant&&S){startListening()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRec();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;if(pvOn())showPv(false)}}else if(listenWant&&S){startListening()}});
 
 
 /* ---------- live transcript ---------- */
@@ -972,7 +985,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.4';
+const APP_VERSION='3.5';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
