@@ -25,6 +25,11 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin || u.pathname.endsWith('/sw.js')) return;   // never serve the update file from the cache
+  // app icons: always ask the live site first, so the Home Screen icon is never an old saved copy
+  if (/\/(apple-touch-icon|icon-[\w-]+)\.png$/.test(u.pathname) || u.pathname.endsWith('manifest.webmanifest')) {
+    e.respondWith(fetch(req).then(r => { if (r && r.ok) caches.open(VERSION).then(c => c.put(req, r.clone())); return r; }).catch(() => caches.match(req, {ignoreSearch: true})));
+    return;
+  }
   // Serve from the iPad first (works with no signal); refresh the saved copy in the background when online.
   e.respondWith(caches.open(VERSION).then(async c => {
     const hit = await c.match(req, {ignoreSearch: true}) || (req.mode === 'navigate' ? await c.match('./index.html') : null);
