@@ -302,10 +302,12 @@ const screenH=()=>{const sc=$('padScroll');return Math.round(PW*sc.clientHeight/
 function sizePage(){
   if(!S)return;const sc=$('padScroll'),aw=sc.clientWidth,ah=sc.clientHeight;if(aw<50||ah<50)return;
   const P=S.pages[pg];
-  // a blank page turns with the iPad; a page with ink keeps the shape it was drawn on
-  if(kindOf(P)!=='photo'&&!P.strokes.length&&!P.text){const nh=screenH();if(Math.abs((P.h||0)-nh)>4){P.h=nh;save()}}
+  // v3.7: the sheet always fills the screen edge to edge (landscape or portrait). A blank sheet takes the screen's shape;
+  // a sheet with ink or a photo only ever grows to the screen's shape (never cut), and scrolls up/down if it is taller than the screen.
+  {const nh=screenH(),blank=kindOf(P)!=='photo'&&!P.strokes.length&&!P.text;
+   if(blank?Math.abs((P.h||0)-nh)>4:(P.h||0)<nh-4){P.h=nh;save()}}
   PH=P.h||1294;
-  const fitW=Math.min(aw,ah*PW/PH),w=Math.round(fitW*zoom),h=Math.round(w*PH/PW);
+  const fitW=aw,w=Math.round(fitW*zoom),h=Math.round(w*PH/PW);
   pageEl.style.width=w+'px';pageEl.style.height=h+'px';
   const dpr=Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(12e6/(w*h)));
   for(const c of [grid,ink,live]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
@@ -989,7 +991,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.6';
+const APP_VERSION='3.7';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
