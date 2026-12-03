@@ -259,7 +259,16 @@ const allSess=()=>tx('sessions','readonly',s=>s.getAll());
 const delSess=k=>tx('sessions','readwrite',s=>s.delete(k));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 let S=null,saveT=0;
-const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>S&&putSess(S).catch(e=>toast('Save failed: '+e.message)),400)};
+/* v3.8: saving never runs while the pen is moving. A save copies the whole walk into storage, which used to freeze the
+   pen for a moment right after each lift (and on every GPS fix). Now it waits for a pause in the drawing (1.2 s), is never
+   put off more than 20 s while idle, and is forced when the app goes to the background. */
+let saveDirtyAt=0,lastInk=0;
+const flushSave=force=>{clearTimeout(saveT);if(!S||!saveDirtyAt)return;
+  if(!force&&(cur||Date.now()-lastInk<1200)){saveT=setTimeout(flushSave,600);return}
+  saveDirtyAt=0;putSess(S).catch(e=>toast('Save failed: '+e.message))};
+const save=()=>{if(!saveDirtyAt)saveDirtyAt=Date.now();clearTimeout(saveT);saveT=setTimeout(flushSave,Date.now()-saveDirtyAt>20000?50:900)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave(true)});
+addEventListener('pagehide',()=>flushSave(true));
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('mwp-sw-'+k);localStorage.setItem('mwp-sw-'+k,v)}catch(e){return null}};
 
 /* ---------- GPS ---------- */
@@ -273,7 +282,7 @@ function startGps(){
     $('gpsTxt').textContent=`${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} ±${Math.round(c.accuracy)} m`;$('gDot').className='gdot '+(c.accuracy<=25?'ok':'weak');
     if(!S)return;const tr=S.track,l=tr[tr.length-1];
     if(!l||p.timestamp-l.t>15000||dist(l,fix)>2){tr.push({t:p.timestamp,lat:+c.latitude.toFixed(7),lon:+c.longitude.toFixed(7),acc:Math.round(c.accuracy),alt:c.altitude});save();if(curTab==='marks')renderMarks();if(kindOf(S.pages[pg])==='map')drawGrid(gx)}
-  },e=>{$('gpsTxt').textContent=FRAMED?'off in preview':e.code===1?'blocked':'no fix';$('gDot').className='gdot'},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  },e=>{$('gpsTxt').textContent=FRAMED?'off in preview':e.code===1?'blocked':'no fix';$('gDot').className='gdot'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
 }
 function dist(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 
@@ -302,12 +311,14 @@ const screenH=()=>{const sc=$('padScroll');return Math.round(PW*sc.clientHeight/
 function sizePage(){
   if(!S)return;const sc=$('padScroll'),aw=sc.clientWidth,ah=sc.clientHeight;if(aw<50||ah<50)return;
   const P=S.pages[pg];
-  // a blank page turns with the iPad; a page with ink keeps the shape it was drawn on
-  if(kindOf(P)!=='photo'&&!P.strokes.length&&!P.text){const nh=screenH();if(Math.abs((P.h||0)-nh)>4){P.h=nh;save()}}
+  // v3.7: the sheet always fills the screen edge to edge (landscape or portrait). A blank sheet takes the screen's shape;
+  // a sheet with ink or a photo only ever grows to the screen's shape (never cut), and scrolls up/down if it is taller than the screen.
+  {const nh=screenH(),blank=kindOf(P)!=='photo'&&!P.strokes.length&&!P.text;
+   if(blank?Math.abs((P.h||0)-nh)>4:(P.h||0)<nh-4){P.h=nh;save()}}
   PH=P.h||1294;
-  const fitW=Math.min(aw,ah*PW/PH),w=Math.round(fitW*zoom),h=Math.round(w*PH/PW);
+  const fitW=aw,w=Math.round(fitW*zoom),h=Math.round(w*PH/PW);
   pageEl.style.width=w+'px';pageEl.style.height=h+'px';
-  const dpr=Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(12e6/(w*h)));
+  const dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(7e6/(w*h)));
   for(const c of [grid,ink,live]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
   for(const x of [gx,ix,lx])x.setTransform(grid.width/PW,0,0,grid.width/PW,0,0);
   drawGrid(gx);redrawInk();
@@ -511,7 +522,7 @@ function endPinch(){
   if(zoom>1.02)toast(`${Math.round(zoom*100)}%`,700);
 }
 live.addEventListener('pointerdown',e=>{
-  if(!S)return;closePop();e.preventDefault();
+  if(!S)return;lastInk=Date.now();closePop();e.preventDefault();
   if(adj&&e.pointerType==='pen')adjEnd();         // Pencil always draws; fingers adjust
   if(adj&&e.pointerType==='touch'&&adjT.size===1&&adj.id!=null){const P=S.pages[pg];adjT.set(e.pointerId,{x:e.clientX,y:e.clientY});cap(e);
     const v=[...adjT.values()],r=photoRect(P,photoOf(P));adj={mode:'pinch',d0:Math.max(20,Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)),r0:{...P.place},c:[r.x+r.w/2,r.y+r.h/2],id:-1};return}
@@ -541,11 +552,12 @@ live.addEventListener('pointermove',e=>{
   if(touches.has(e.pointerId)){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&touches.size>=2){movePinch();return}
     if(pan){const sc=$('padScroll');sc.scrollLeft=pan.sl-(e.clientX-pan.x);sc.scrollTop=pan.st-(e.clientY-pan.y);return}}
-  if(!cur||e.pointerId!==cur.id)return;e.preventDefault();
+  if(!cur||e.pointerId!==cur.id)return;e.preventDefault();lastInk=Date.now();
   let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs||!evs.length)evs=[e];
-  for(const ev of evs)cur.pts.push(pt(ev).map(v=>+v.toFixed(1)));
-  if(cur.tool==='er')strokeOn(ix,cur,cur.pts.length-evs.length);
-  else{clr(live,lx);strokeOn(lx,cur)}
+  const from=cur.pts.length;for(const ev of evs)cur.pts.push(pt(ev).map(v=>+v.toFixed(1)));
+  if(cur.tool==='er')strokeOn(ix,cur,from);
+  else if(cur.tool==='hi'){clr(live,lx);strokeOn(lx,cur)}   /* highlighter is see-through: redraw whole stroke */
+  else strokeOn(lx,cur,from);                                 /* pen: draw only the new bit */
 });
 const endStroke=e=>{
   if(adj&&adjT.has(e.pointerId)){adjT.delete(e.pointerId);if(adj.mode==='pinch'){if(!adjT.size){adj={};adjDraw();save()}return}}
@@ -555,7 +567,7 @@ const endStroke=e=>{
     if(pan&&!touches.size&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<8){const P=S.pages[pg],ph=photoOf(P),q=pt(e),now=Date.now();pan=null;
       if(ph){const r=photoRect(P,ph);if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){if(lastTap&&!lastTap.s&&now-lastTap.t<400&&lastTap.pg===pg){lastTap=null;adjStart()}else lastTap={t:now,x:q[0],y:q[1],s:null,pg}}}return}
     if(pinch&&touches.size<2)endPinch();if(!touches.size)pan=null}
-  if(!cur||e.pointerId!==cur.id)return;const s=cur;cur=null;const fing=s.fing,dt=Date.now()-s.t0;delete s.id;delete s.pen;delete s.fing;delete s.t0;clr(live,lx);
+  if(!cur||e.pointerId!==cur.id)return;lastInk=Date.now();const s=cur;cur=null;const fing=s.fing,dt=Date.now()-s.t0;delete s.id;delete s.pen;delete s.fing;delete s.t0;clr(live,lx);
   // quick one-finger flick left/right = next / previous sheet (the flick is not kept as ink)
   {const a=s.pts[0],b=s.pts[s.pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1];
    if(fing&&zoom<=1.01&&dt<380&&Math.abs(dx)>130&&Math.abs(dx)>2.5*Math.abs(dy)){if(s.tool==='er')redrawInk();goPage(pg+(dx<0?1:-1));return}}
@@ -989,7 +1001,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.6';
+const APP_VERSION='3.8';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
