@@ -67,7 +67,14 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
 #pop .sh.on{background:#2f6fd033;border-color:var(--blue)}
 #pop hr{border:0;border-top:1px solid #3d4b55;margin:2px 0;width:100%}
 /* small camera preview, only while the camera is on */
-#pv{position:fixed;z-index:6;width:208px;height:117px;background:#000;border:1px solid #4a5963;border-radius:10px;overflow:hidden;box-shadow:0 8px 20px #0008}
+#pv{position:fixed;z-index:6;inset:0;background:#000;overflow:hidden}   /* v3.10: camera fills the whole screen */
+body.camfull .strip{z-index:8}
+body.camfull #toast{bottom:calc(118px + env(safe-area-inset-bottom))}
+#pvShot{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);width:78px;height:78px;min-width:0;min-height:0;padding:0;border-radius:50%;background:#fff3;border:5px solid #fff;box-shadow:0 4px 16px #0008}
+#pvShot::after{content:'';display:block;width:58px;height:58px;margin:auto;border-radius:50%;background:#fff}
+#pvShot:active::after{transform:scale(.9)}
+#pvX{position:absolute;top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:48px;height:48px;border-radius:50%;background:#0008;border-color:#fff6;font-size:20px}
+#fly{position:fixed;z-index:9;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .5s;transform-origin:50% 50%}
 #cam{width:100%;height:100%;object-fit:cover;display:block}
 #camMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px;color:var(--mut);font-size:12px;line-height:1.3}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -175,6 +182,8 @@ body.swap #cstrip{right:auto;left:calc(5px + env(safe-area-inset-left))}
   <video id="cam" playsinline muted autoplay></video>
   <div id="camMsg">Starting camera…</div>
   <div id="flash"></div>
+  <button id="pvShot" aria-label="Take photo"></button>
+  <button id="pvX" aria-label="Close camera">✕</button>
 </div>
 <div id="tx" class="hide"><div id="txHead"><b>●</b><span id="txState">Listening</span><span class="sp"></span><span>tap a line to flag it</span><button id="bTxSize" aria-label="Bigger or smaller">⇕</button><button id="bTxX" aria-label="Hide (keeps listening)">–</button></div><div id="txBody"></div></div>
 
@@ -659,10 +668,9 @@ async function sheetCanvas(p,scale=2){
 /* ---------- camera: small preview beside the capture strip ---------- */
 let stream=null,facing='environment',rec=null,recObj=null,recT0=0,recTimer=0,wake=null;
 const cam=$('cam');
-function placePv(){const pv=$('pv'),sr=$('cstrip').getBoundingClientRect();const left=sr.left>innerWidth/2;
-  pv.style.top=Math.max(8,sr.top)+'px';if(left){pv.style.left='auto';pv.style.right=(innerWidth-sr.left+6)+'px'}else{pv.style.right='auto';pv.style.left=(sr.right+6)+'px'}}
+function placePv(){}   /* v3.10: the camera view is full screen, nothing to place */
 const pvOn=()=>!$('pv').classList.contains('hide');
-async function showPv(on){$('pv').classList.toggle('hide',!on);$('bCam').classList.toggle('on',on);
+async function showPv(on){$('pv').classList.toggle('hide',!on);$('bCam').classList.toggle('on',on);document.body.classList.toggle('camfull',on);
   if(on){placePv();if(!stream)await camOn()}}
 $('bCam').onclick=()=>{startCompass();showPv(!pvOn())};
 const OFFMSG='Camera, mic and GPS are off in this preview. They connect in the installed version.';
@@ -778,8 +786,18 @@ $('bShot').onclick=async()=>{
   const w=cam.videoWidth,h=cam.videoHeight;if(!w){toast('Camera not ready');return}
   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cam,0,0,w,h);
   const f=$('flash');f.style.opacity=.8;setTimeout(()=>f.style.opacity=0,80);if(!pvOn())toast('◉',400);
-  c.toBlob(b=>addPhoto(b,w,h,'camera'),'image/jpeg',.9);
+  const full=pvOn();
+  c.toBlob(async b=>{
+    /* v3.10: from the full-screen camera, the shot shrinks down onto its new photo sheet */
+    let im=null;if(full){im=document.createElement('img');im.id='fly';im.src=URL.createObjectURL(b);document.body.appendChild(im);showPv(false)}
+    await addPhoto(b,w,h,'camera');
+    if(im){const r=$('page').getBoundingClientRect(),s=Math.min(r.width/innerWidth,r.height/innerHeight)*.55;
+      requestAnimationFrame(()=>{im.style.transform=`translate(${r.left+r.width/2-innerWidth/2}px,${r.top+r.height/2-innerHeight/2}px) scale(${s})`;im.style.opacity='0'});
+      setTimeout(()=>{URL.revokeObjectURL(im.src);im.remove()},560)}
+  },'image/jpeg',.9);
 };
+$('pvShot').onclick=e=>{e.stopPropagation();$('bShot').click()};
+$('pvX').onclick=e=>{e.stopPropagation();showPv(false)};
 $('bLib').onclick=$('bLib2').onclick=()=>$('fLib').click();
 $('bMap').onclick=()=>{closeDrawer();goPage(mapIdx())};
 $('bGps').onclick=()=>{startGps();toast(fix?`GPS ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)} ±${Math.round(fix.acc)} m`:FRAMED?'GPS is off in this preview':'Waiting for a GPS fix…',2500)};
@@ -1006,7 +1024,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.9';
+const APP_VERSION='3.10';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
