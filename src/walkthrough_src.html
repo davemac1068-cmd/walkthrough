@@ -263,10 +263,13 @@ let S=null,saveT=0;
    pen for a moment right after each lift (and on every GPS fix). Now it waits for a pause in the drawing (1.2 s), is never
    put off more than 20 s while idle, and is forced when the app goes to the background. */
 let saveDirtyAt=0,lastInk=0;
-const flushSave=force=>{clearTimeout(saveT);if(!S||!saveDirtyAt)return;
-  if(!force&&(cur||Date.now()-lastInk<1200)){saveT=setTimeout(flushSave,600);return}
+/* v3.9: Dave writes in block letters (the pen lifts every second), so a 1.2 s pause still saved mid-word. Now a save
+   waits for 5 s with no writing at all. */
+const SAVE_IDLE=5000;
+const flushSave=force=>{clearTimeout(saveT);saveT=0;if(!S||!saveDirtyAt)return;
+  if(!force&&(cur||Date.now()-lastInk<SAVE_IDLE)){saveT=setTimeout(flushSave,Math.max(250,SAVE_IDLE-(Date.now()-lastInk)));return}
   saveDirtyAt=0;putSess(S).catch(e=>toast('Save failed: '+e.message))};
-const save=()=>{if(!saveDirtyAt)saveDirtyAt=Date.now();clearTimeout(saveT);saveT=setTimeout(flushSave,Date.now()-saveDirtyAt>20000?50:900)};
+const save=()=>{if(!saveDirtyAt)saveDirtyAt=Date.now();if(saveT)return;saveT=setTimeout(flushSave,SAVE_IDLE)};   /* a save already waiting is not pushed back (the recorder calls save() every 4 s) */
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave(true)});
 addEventListener('pagehide',()=>flushSave(true));
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('mwp-sw-'+k);localStorage.setItem('mwp-sw-'+k,v)}catch(e){return null}};
@@ -675,7 +678,7 @@ $('bFlip').onclick=async()=>{facing=facing==='environment'?'user':'environment';
 /* ---------- listening: audio recording + live transcript, on from the moment the app opens ----------
    Audio only (the camera is for still photos). The recording is the master copy of what was said;
    the live transcript runs beside it. Tap the red button to pause / resume both. */
-let listenWant=false,aStream=null;   /* v3.6: recording is manual – the record button starts / stops it */
+let listenWant=false,aStream=null;   /* v3.9: recording starts by itself when a walk opens; the record button still stops / restarts it */
 const pickAudioMime=()=>{if(!window.MediaRecorder)return null;for(const m of ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
 function setListenUI(){const on=!!rec;$('bRec').classList.toggle('rec',on);$('recT').classList.toggle('hide',!on);$('tabDot').classList.toggle('on',on)}
 async function startListening(){
@@ -716,7 +719,7 @@ function pauseListening(quiet){listenWant=false;stopRec();stopTx();clearTimeout(
  try{wake&&wake.release()}catch(e){}wake=null;if(!quiet)toast('Recording off · mic released',1500)}
 $('bRec').onclick=async()=>{if(rec||txWant){pauseListening();return}listenWant=true;if(await startListening())toast('Recording · audio + transcript',1200);else listenWant=false};
 // iOS can refuse mic / speech / compass / screen-awake until the first touch: retry on every touch until it's all running
-document.addEventListener('pointerdown',()=>{startCompass();if(listenWant&&S&&(!rec||!sr))startListening()},true);   /* only resumes a recording Dave started */
+document.addEventListener('pointerdown',()=>{startCompass();if(listenWant&&S&&(!rec||!sr))startListening()},true);   /* starts / resumes the recording if the iPad held the mic back until a touch */
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRec();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;if(pvOn())showPv(false)}}else if(listenWant&&S){startListening()}});
 
 
@@ -866,7 +869,7 @@ const cleanTxt=()=>S.clean?S.clean.segs.map(x=>`[${clock(x.t)} R${pad2(x.rec)} +
 /* ---------- sessions ---------- */
 async function showHome(){
   if(rec)stopRec();closePop();closeDrawer();
-  if(S){clearTimeout(saveT);try{await putSess(S)}catch(e){}}
+  if(S){clearTimeout(saveT);saveT=0;saveDirtyAt=0;try{await putSess(S)}catch(e){}}
   const list=(await allSess()).sort((a,b)=>b.created-a.created);
   $('sessList').innerHTML=list.length?list.map(s=>`<div class="sess"><div><b>${esc(walkName(s))}</b>${S&&s.id===S.id?' <small style="display:inline;color:#7fb0ff">· open now</small>':''}<small>${s.pages.length} pg · ${s.photos.length} photos · ${s.recordings.length} rec · ${s.marks.length} marks</small></div><button data-open="${esc(s.id)}" class="on">Open</button><button data-del="${esc(s.id)}">Delete</button></div>`).join(''):'<p>None yet.</p>';
   try{const e=await navigator.storage.estimate();$('storeInfo').textContent=`Storage on this iPad: ${(e.usage/1e6).toFixed(0)} MB used of ${(e.quota/1e9).toFixed(1)} GB available. Export, then delete old walks to free space.`}catch(e){}
@@ -889,7 +892,9 @@ $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
 function openSess(s){
   ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
-  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();   /* recording does not start by itself (v3.6); a new / reopened walk starts with the mic off */if(rec||txWant)pauseListening(true);
+  $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();
+  /* v3.9: the mic starts by itself when a walk opens (iPad asks permission; if it refuses until a touch, the first touch starts it) */
+  if(rec||txWant)pauseListening(true);setTimeout(()=>{if(S!==s)return;listenWant=true;startListening().then(ok=>{if(ok)toast('Recording · audio + transcript',1200)})},900);
   pref('last',S.id);
 }
 $('bHome').onclick=showHome;
@@ -1001,7 +1006,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.8';
+const APP_VERSION='3.9';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
