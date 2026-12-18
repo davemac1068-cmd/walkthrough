@@ -325,7 +325,7 @@ function sizePage(){
   const P=S.pages[pg];
   // v3.7: the sheet always fills the screen edge to edge (landscape or portrait). A blank sheet takes the screen's shape;
   // a sheet with ink or a photo only ever grows to the screen's shape (never cut), and scrolls up/down if it is taller than the screen.
-  {const nh=screenH(),blank=kindOf(P)!=='photo'&&!P.strokes.length&&!P.text;
+  {const nh=screenH(),blank=kindOf(P)!=='photo'&&kindOf(P)!=='album'&&!P.strokes.length&&!P.text;
    if(blank?Math.abs((P.h||0)-nh)>4:(P.h||0)<nh-4){P.h=nh;save()}}
   PH=P.h||1294;
   const fitW=aw,w=Math.round(fitW*zoom),h=Math.round(w*PH/PW);
@@ -337,11 +337,21 @@ function sizePage(){
 }
 const kindOf=p=>p&&p.kind||'note';
 const photoOf=p=>p&&p.kind==='photo'?S.photos.find(f=>f.id===p.photo):null;
+/* v3.11 photo album: new photos land side by side on album sheets (6 per sheet), small, with room to mark up around them */
+const ALB=6;
+const phList=p=>!p?[]:p.kind==='photo'?[photoOf(p)].filter(Boolean):p.kind==='album'?(p.photos||[]).map(id=>S.photos.find(f=>f.id===id)).filter(Boolean):[];
+const sheetOfPhoto=id=>S.pages.findIndex(q=>q.photo===id||(q.photos||[]).includes(id));
+const albTag=p=>{const l=phList(p);return l.length?(l.length>1?`P${pad2(l[0].n)}–${pad2(l[l.length-1].n)}`:`P${pad2(l[0].n)}`):'PHOTOS'};
+function slotRect(P,i,ph){const H=PH,land=PW/H>1.05,cols=land?3:2,rows=land?2:3,L=36,T=64,B=60,cw=(PW-2*L)/cols,ch=(H-T-B)/rows,c=i%cols,r=Math.floor(i/cols)%rows,
+  iw=ph.w||4,ih=ph.h||3,sc=Math.min((cw-48)/iw,(ch-62)/ih),w=iw*sc,h=ih*sc;return{x:L+c*cw+(cw-w)/2,y:T+r*ch+(ch-26-h)/2,w,h}}
+const getPl=(P,ph)=>P.kind==='album'?(P.places||{})[ph.id]:P.place;
+const setPl=(P,ph,v)=>{if(P.kind==='album')(P.places=P.places||{})[ph.id]=v;else P.place=v};
+const photoHit=(P,q)=>phList(P).slice().reverse().find(ph=>{const r=photoRect(P,ph);return q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h});
 const IMG=new Map();   // photo id -> loaded Image
 function photoImg(ph,redraw){
   if(IMG.has(ph.id)){const i=IMG.get(ph.id);return i.complete&&i.naturalWidth?i:null}
   const i=new Image();IMG.set(ph.id,i);
-  getBlob(ph.orig).then(b=>{if(!b)return;i.onload=()=>{if(redraw&&S&&photoOf(S.pages[pg])===ph)drawGrid(gx)};i.src=URL.createObjectURL(b)});
+  getBlob(ph.orig).then(b=>{if(!b)return;i.onload=()=>{if(redraw&&S&&phList(S.pages[pg]).includes(ph))drawGrid(gx)};i.src=URL.createObjectURL(b)});
   return null;
 }
 const waitImg=ph=>new Promise(res=>{const i=photoImg(ph);if(i)return res(i);const im=IMG.get(ph.id);let n=0;const t=setInterval(()=>{if(im.complete&&im.naturalWidth||++n>100){clearInterval(t);res(im.naturalWidth?im:null)}},50)});
@@ -359,20 +369,20 @@ function drawGrid(x){
     x.moveTo(0,y0+cx0*k30);x.lineTo(PW,y0-(PW-cx0)*k30);   // rising to the right (30°)
     x.moveTo(0,y0-cx0*k30);x.lineTo(PW,y0+(PW-cx0)*k30)}   // falling to the right (−30°)
   x.stroke();x.restore();
-  if(kindOf(P)==='photo')drawPhoto(x,P);
+  if(kindOf(P)==='photo'||kindOf(P)==='album')drawPhoto(x,P);
   if(kindOf(P)==='map')drawMap(x);
   if(S)drawFrame(x,P);
   x.textBaseline='alphabetic';
 }
 function drawFrame(x,P){
   const n=pg+1,N=S.pages.length,ph=photoOf(P),k=kindOf(P);
-  const tag=k==='photo'&&ph?`P${pad2(ph.n)}`:k==='map'?'MAP':`S${pad2(n)}`,tagCol=k==='photo'?'#1f4fbf':k==='map'?'#18803a':'#3e5a37';
+  const tag=k==='album'?albTag(P):k==='photo'&&ph?`P${pad2(ph.n)}`:k==='map'?'MAP':`S${pad2(n)}`,tagCol=k==='photo'||k==='album'?'#1f4fbf':k==='map'?'#18803a':'#3e5a37';
   x.save();x.textBaseline='middle';
   // ---- top left: Midwest Process logo · walk · sheet · sheet tag ----
   const lh=24,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=14;
   const F1='600 13px -apple-system,system-ui,sans-serif',F2='12px -apple-system,system-ui,sans-serif',FT='800 12px -apple-system,system-ui,sans-serif';
   const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
-  const t2=`${k==='photo'?'Photo':k==='map'?'Walk map · punch list':'Sketch'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
+  const t2=`${k==='album'?'Photos':k==='photo'?'Photo':k==='map'?'Walk map · punch list':'Sketch'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
   x.font=F1;const w1=x.measureText(t1).width;x.font=F2;const w2=x.measureText(t2).width;
   x.fillStyle='#f7f9f8ee';x.fillRect(8,y-5,lw+w1+w2+64,lh+10);
   if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,14,y,lw,lh);
@@ -399,9 +409,10 @@ function drawFrame(x,P){
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function photoRect(P,ph){
   const iw=ph.w||4,ih=ph.h||3;
+  if(P.kind==='album'){const pl=(P.places||{})[ph.id];if(pl)return{x:pl.x,y:pl.y,w:pl.w,h:pl.w*ih/iw};return slotRect(P,Math.max(0,(P.photos||[]).indexOf(ph.id)),ph)}
   if(P.place){const w=P.place.w;return{x:P.place.x,y:P.place.y,w,h:w*ih/iw}}
   const L=60,T=60,R=60,B=56,aw=PW-L-R,ah=PH-T-B,sc=Math.min(aw/iw,ah/ih),w=iw*sc,h=ih*sc;return{x:L+(aw-w)/2,y:T+(ah-h)/2,w,h}}
-function drawPhoto(x,P){
+function drawPhoto(x,P){if(P.kind==='album'){for(const ph of phList(P))drawAlbumPhoto(x,P,ph);return}
   const ph=photoOf(P);if(!ph)return;const im=photoImg(ph,true);
   const {x:x0,y:y0,w,h}=photoRect(P,ph);
   x.save();x.shadowColor='#0004';x.shadowBlur=10;x.fillStyle='#fff';x.fillRect(x0-6,y0-6,w+12,h+12);x.restore();
@@ -409,15 +420,20 @@ function drawPhoto(x,P){
   let info=`Photo P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}${ph.head!=null?`  ·  facing ${card(ph.head)} (${ph.head}°)`:''}${ph.gps?`  ·  ${ph.gps.lat.toFixed(5)}, ${ph.gps.lon.toFixed(5)} ±${ph.gps.acc} m`:'  ·  no GPS fix'}`;
   x.font='12px -apple-system,system-ui,sans-serif';let tw=x.measureText(info).width;if(tw+16>w){info=`P${pad2(ph.n)} · ${new Date(ph.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}${ph.head!=null?' · '+card(ph.head):''}`;tw=x.measureText(info).width}if(tw+16>w)info='';else{x.fillStyle='#000a';x.fillRect(x0,y0+h-22,tw+16,22)}x.fillStyle='#fff';x.textBaseline='middle';x.fillText(info,x0+8,y0+h-11);x.textBaseline='alphabetic';
 }
+function drawAlbumPhoto(x,P,ph){const im=photoImg(ph,true),{x:x0,y:y0,w,h}=photoRect(P,ph);
+  x.save();x.shadowColor='#0003';x.shadowBlur=8;x.fillStyle='#fff';x.fillRect(x0-5,y0-5,w+10,h+10);x.restore();
+  if(im)x.drawImage(im,x0,y0,w,h);else{x.fillStyle='#d9e3d4';x.fillRect(x0,y0,w,h)}
+  const cap=`P${pad2(ph.n)}  ·  ${new Date(ph.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}${ph.head!=null?'  ·  facing '+card(ph.head):''}`;
+  x.font='700 12px -apple-system,system-ui,sans-serif';x.fillStyle='#1f4fbf';x.textBaseline='top';x.fillText(cap,x0,y0+h+10);x.textBaseline='alphabetic'}
 /* ---------- adjust a photo on its sheet: double-tap it, drag to move, drag the corner to resize ---------- */
-let adj=null,lastTap=null;const adjT=new Map();
-function adjDraw(){clr(live,lx);if(!adj)return;const P=S.pages[pg],ph=photoOf(P);if(!ph)return;const r=photoRect(P,ph);
+let adj=null,lastTap=null,adjPh=null,fTap=null;const adjT=new Map();
+function adjDraw(){clr(live,lx);if(!adj)return;const P=S.pages[pg],ph=adjPh;if(!ph)return;const r=photoRect(P,ph);
   lx.save();lx.setLineDash([8,6]);lx.strokeStyle='#1f4fbf';lx.lineWidth=2;lx.strokeRect(r.x-8,r.y-8,r.w+16,r.h+16);lx.setLineDash([]);
   lx.fillStyle='#1f4fbf';lx.beginPath();lx.arc(r.x+r.w+8,r.y+r.h+8,11,0,7);lx.fill();lx.strokeStyle='#fff';lx.lineWidth=2;lx.beginPath();lx.moveTo(r.x+r.w+3,r.y+r.h+13);lx.lineTo(r.x+r.w+13,r.y+r.h+3);lx.moveTo(r.x+r.w+8,r.y+r.h+13);lx.lineTo(r.x+r.w+13,r.y+r.h+8);lx.stroke();
   lx.font='600 13px -apple-system,system-ui,sans-serif';const t='Drag to move · pinch or corner to size · tap outside when done';const tw=lx.measureText(t).width;
   const hx=Math.max(8,Math.min(r.x,PW-tw-70)),hy=r.y-36<52?Math.min(PH-60,r.y+r.h+22):r.y-36;lx.fillStyle='#1b2228e0';lx.fillRect(hx,hy,tw+16,22);lx.fillStyle='#fff';lx.fillText(t,hx+8,hy+15);lx.restore()}
-function adjStart(){const P=S.pages[pg],ph=photoOf(P);if(!ph)return;const r=photoRect(P,ph);P.place={x:r.x,y:r.y,w:r.w};adj={};adjDraw()}
-function adjEnd(){adj=null;adjT.clear();clr(live,lx);save()}
+function adjStart(ph0){const P=S.pages[pg],ph=ph0||phList(P).slice(-1)[0];if(!ph)return;adjPh=ph;const r=photoRect(P,ph);setPl(P,ph,{x:r.x,y:r.y,w:r.w});adj={};adjDraw()}
+function adjEnd(){adj=null;adjPh=null;adjT.clear();clr(live,lx);save()}
 let MAPHITS=[];   // photo pins on the map sheet, for tap-to-open
 function drawMap(x){
   const live=x===gx;if(live)MAPHITS=[];
@@ -537,11 +553,11 @@ live.addEventListener('pointerdown',e=>{
   if(!S)return;lastInk=Date.now();closePop();e.preventDefault();
   if(adj&&e.pointerType==='pen')adjEnd();         // Pencil always draws; fingers adjust
   if(adj&&e.pointerType==='touch'&&adjT.size===1&&adj.id!=null){const P=S.pages[pg];adjT.set(e.pointerId,{x:e.clientX,y:e.clientY});cap(e);
-    const v=[...adjT.values()],r=photoRect(P,photoOf(P));adj={mode:'pinch',d0:Math.max(20,Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)),r0:{...P.place},c:[r.x+r.w/2,r.y+r.h/2],id:-1};return}
-  if(adj){const P=S.pages[pg],ph=photoOf(P),r=photoRect(P,ph),q=pt(e);if(e.pointerType==='touch'){adjT.clear();adjT.set(e.pointerId,{x:e.clientX,y:e.clientY})}
-    if(Math.hypot(q[0]-(r.x+r.w+8),q[1]-(r.y+r.h+8))<26){adj={mode:'size',q0:q,r0:{...P.place},id:e.pointerId};cap(e);return}
+    const v=[...adjT.values()],r=photoRect(P,adjPh);adj={mode:'pinch',d0:Math.max(20,Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)),r0:{...getPl(P,adjPh)},c:[r.x+r.w/2,r.y+r.h/2],id:-1};return}
+  if(adj){const P=S.pages[pg],ph=adjPh,r=photoRect(P,ph),q=pt(e);if(e.pointerType==='touch'){adjT.clear();adjT.set(e.pointerId,{x:e.clientX,y:e.clientY})}
+    if(Math.hypot(q[0]-(r.x+r.w+8),q[1]-(r.y+r.h+8))<26){adj={mode:'size',q0:q,r0:{...getPl(P,ph)},id:e.pointerId};cap(e);return}
     if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){const now=Date.now();if(adj.lastDown&&now-adj.lastDown<350){adjEnd();return}
-      adj={mode:'move',q0:q,r0:{...P.place},id:e.pointerId,lastDown:now};cap(e);return}
+      adj={mode:'move',q0:q,r0:{...getPl(P,ph)},id:e.pointerId,lastDown:now};cap(e);return}
     adjEnd();return}
   if(e.pointerType==='touch'){
     if(cur&&cur.pen)return;                       // palm while the Pencil is drawing
@@ -549,17 +565,20 @@ live.addEventListener('pointerdown',e=>{
     if(touches.size===2){startPinch();return}
     if(touches.size>2)return;
     if(pencilOnly){const sc=$('padScroll');pan={x:e.clientX,y:e.clientY,sl:sc.scrollLeft,st:sc.scrollTop};return}
+    if(fTap&&Date.now()-fTap.t<350&&Math.hypot(e.clientX-fTap.x,e.clientY-fTap.y)<60){   // double-tap and slide = move around the sheet
+      const P=S.pages[pg],i=P.strokes.indexOf(fTap.s);if(i>=0){P.strokes.splice(i,1);redrawInk()}fTap=null;
+      const sc=$('padScroll');pan={x:e.clientX,y:e.clientY,sl:sc.scrollLeft,st:sc.scrollTop,dt:true};return}
   }else if(cur)cancelStroke();
   cap(e);
   cur={tool,color,w:penW,pts:[pt(e).map(v=>+v.toFixed(1))],id:e.pointerId,pen:e.pointerType==='pen',fing:e.pointerType==='touch',t0:Date.now()};
 });
 live.addEventListener('pointermove',e=>{
   if(adj&&adj.mode==='pinch'&&adjT.has(e.pointerId)){adjT.set(e.pointerId,{x:e.clientX,y:e.clientY});const v=[...adjT.values()];if(v.length<2)return;
-    const P=S.pages[pg],ph=photoOf(P),ar=(ph.h||3)/(ph.w||4),sc=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)/adj.d0,w=Math.max(120,Math.min(PW*1.5,adj.r0.w*sc));
-    P.place={x:adj.c[0]-w/2,y:adj.c[1]-w*ar/2,w};drawGrid(gx);adjDraw();return}
-  if(adj&&adj.id===e.pointerId){const P=S.pages[pg],ph=photoOf(P),q=pt(e),dx=q[0]-adj.q0[0],dy=q[1]-adj.q0[1],ar=(ph.h||3)/(ph.w||4);
-    if(adj.mode==='move'){P.place.x=Math.min(PW-40,Math.max(40-P.place.w,adj.r0.x+dx));P.place.y=Math.min(PH-40,Math.max(-P.place.w*ar+40,adj.r0.y+dy))}
-    else{P.place.w=Math.max(120,Math.min(PW*1.5,adj.r0.w+Math.max(dx,dy/ar)))}
+    const P=S.pages[pg],ph=adjPh,ar=(ph.h||3)/(ph.w||4),sc=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)/adj.d0,w=Math.max(80,Math.min(PW*1.5,adj.r0.w*sc));
+    setPl(P,ph,{x:adj.c[0]-w/2,y:adj.c[1]-w*ar/2,w});drawGrid(gx);adjDraw();return}
+  if(adj&&adj.id===e.pointerId){const P=S.pages[pg],ph=adjPh,PL=getPl(P,ph),q=pt(e),dx=q[0]-adj.q0[0],dy=q[1]-adj.q0[1],ar=(ph.h||3)/(ph.w||4);
+    if(adj.mode==='move'){PL.x=Math.min(PW-40,Math.max(40-PL.w,adj.r0.x+dx));PL.y=Math.min(PH-40,Math.max(-PL.w*ar+40,adj.r0.y+dy))}
+    else{PL.w=Math.max(80,Math.min(PW*1.5,adj.r0.w+Math.max(dx,dy/ar)))}
     drawGrid(gx);adjDraw();return}
   if(touches.has(e.pointerId)){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&touches.size>=2){movePinch();return}
@@ -575,26 +594,27 @@ const endStroke=e=>{
   if(adj&&adjT.has(e.pointerId)){adjT.delete(e.pointerId);if(adj.mode==='pinch'){if(!adjT.size){adj={};adjDraw();save()}return}}
   if(adj&&adj.id===e.pointerId){adj={lastDown:adj.lastDown};adjDraw();save();return}
   if(touches.has(e.pointerId)){touches.delete(e.pointerId);
-    if(pan&&!touches.size&&zoom<=1.01){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(Math.abs(dx)>90&&Math.abs(dx)>2*Math.abs(dy)){pan=null;goPage(pg+(dx<0?1:-1));return}}
-    if(pan&&!touches.size&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<8){const P=S.pages[pg],ph=photoOf(P),q=pt(e),now=Date.now();pan=null;
-      if(ph){const r=photoRect(P,ph);if(q[0]>r.x&&q[0]<r.x+r.w&&q[1]>r.y&&q[1]<r.y+r.h){if(lastTap&&!lastTap.s&&now-lastTap.t<400&&lastTap.pg===pg){lastTap=null;adjStart()}else lastTap={t:now,x:q[0],y:q[1],s:null,pg}}}return}
+    if(pan&&!pan.dt&&!touches.size&&zoom<=1.01){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(Math.abs(dx)>90&&Math.abs(dx)>2*Math.abs(dy)){pan=null;goPage(pg+(dx<0?1:-1));return}}
+    if(pan&&!touches.size&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<8){const P=S.pages[pg],q=pt(e),now=Date.now(),hit=photoHit(P,q),wasDt=pan.dt;pan=null;
+      if(hit){if(wasDt){adjStart(hit);return}if(lastTap&&!lastTap.s&&now-lastTap.t<400&&lastTap.pg===pg){lastTap=null;adjStart(hit)}else lastTap={t:now,x:q[0],y:q[1],s:null,pg}}return}
     if(pinch&&touches.size<2)endPinch();if(!touches.size)pan=null}
   if(!cur||e.pointerId!==cur.id)return;lastInk=Date.now();const s=cur;cur=null;const fing=s.fing,dt=Date.now()-s.t0;delete s.id;delete s.pen;delete s.fing;delete s.t0;clr(live,lx);
   // quick one-finger flick left/right = next / previous sheet (the flick is not kept as ink)
   {const a=s.pts[0],b=s.pts[s.pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1];
    if(fing&&zoom<=1.01&&dt<380&&Math.abs(dx)>130&&Math.abs(dx)>2.5*Math.abs(dy)){if(s.tool==='er')redrawInk();goPage(pg+(dx<0?1:-1));return}}
   // double-tap on a photo = adjust it (the two taps are not kept as dots)
-  {const P=S.pages[pg],ph=photoOf(P),a=s.pts[0],b=s.pts[s.pts.length-1];
-   if(ph&&s.tool!=='er'&&s.pts.length<8&&Math.hypot(b[0]-a[0],b[1]-a[1])<6){const r=photoRect(P,ph),now=Date.now();
-     if(a[0]>r.x&&a[0]<r.x+r.w&&a[1]>r.y&&a[1]<r.y+r.h){
-       if(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-a[0],lastTap.y-a[1])<40&&lastTap.pg===pg){const i=P.strokes.indexOf(lastTap.s);if(i>=0)P.strokes.splice(i,1);lastTap=null;redrawInk();adjStart();return}
+  {const P=S.pages[pg],a=s.pts[0],b=s.pts[s.pts.length-1],hit=photoHit(P,a);
+   if(hit&&s.tool!=='er'&&s.pts.length<8&&Math.hypot(b[0]-a[0],b[1]-a[1])<6){const now=Date.now();
+     {
+       if(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-a[0],lastTap.y-a[1])<40&&lastTap.pg===pg){const i=P.strokes.indexOf(lastTap.s);if(i>=0)P.strokes.splice(i,1);lastTap=null;redrawInk();adjStart(hit);return}
        lastTap={t:now,x:a[0],y:a[1],s,pg}}}}
   if(kindOf(S.pages[pg])==='map'&&PUNCHHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
     if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=PUNCHHITS.find(r=>a[0]>r.x&&a[0]<r.x+r.w&&a[1]>r.y&&a[1]<r.y+r.h);
       if(h){if(s.tool==='er')redrawInk();const t=S.transcript[h.i];t.done=!t.done;save();drawGrid(gx);toast(t.done?'Checked off':'Back on the list',800);return}}}
   if(kindOf(S.pages[pg])==='map'&&MAPHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
     if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=MAPHITS.find(m=>Math.hypot(m.x-a[0],m.y-a[1])<24||(a[0]>m.x+10&&a[0]<m.x+60&&Math.abs(a[1]-(m.y-8))<12));
-      if(h){if(s.tool==='er')redrawInk();const i=S.pages.findIndex(q=>q.photo===h.id);if(i>=0){goPage(i);const ph=S.photos.find(f=>f.id===h.id);toast(`Photo P${pad2(ph.n)}`,900)}return}}}if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save()};
+      if(h){if(s.tool==='er')redrawInk();const i=sheetOfPhoto(h.id);if(i>=0){goPage(i);const ph=S.photos.find(f=>f.id===h.id);toast(`Photo P${pad2(ph.n)}`,900)}return}}}if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save();
+  {const a=s.pts[0],b=s.pts[s.pts.length-1];fTap=fing&&s.pts.length<8&&dt<260&&Math.hypot(b[0]-a[0],b[1]-a[1])<8?{t:Date.now(),x:e.clientX,y:e.clientY,s}:null}};
 live.addEventListener('pointerup',endStroke);live.addEventListener('pointercancel',endStroke);
 $('padScroll').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.01))},{passive:false});
 
@@ -620,23 +640,23 @@ const goPage=i=>{if(!S)return;if(adj)adjEnd();const n=Math.max(0,Math.min(S.page
 $('bPrev').onclick=()=>goPage(pg-1);$('bNext').onclick=()=>goPage(pg+1);
 $('bPages').onclick=()=>{
   const items=S.pages.map((p,i)=>{const k=kindOf(p),ph=photoOf(p);
-    const tag=k==='photo'&&ph?'P'+pad2(ph.n):k==='map'?'MAP':'S'+pad2(i+1);
-    const what=k==='photo'&&ph?`Photo${ph.head!=null?' · '+card(ph.head):''}`:k==='map'?'Walk map':(p.text?esc(p.text.slice(0,22)):'Notes');
-    return `<button class="sh${k==='photo'?' pp':k==='map'?' mp':''}${i===pg?' on':''}" data-go="${i}"><b>${tag}</b>${what}<small>${i+1}${p.strokes.length?' ✎':''}</small></button>`}).join('');
+    const tag=k==='album'?albTag(p):k==='photo'&&ph?'P'+pad2(ph.n):k==='map'?'MAP':'S'+pad2(i+1);
+    const what=k==='album'?`Photos (${(p.photos||[]).length})`:k==='photo'&&ph?`Photo${ph.head!=null?' · '+card(ph.head):''}`:k==='map'?'Walk map':(p.text?esc(p.text.slice(0,22)):'Notes');
+    return `<button class="sh${k==='photo'||k==='album'?' pp':k==='map'?' mp':''}${i===pg?' on':''}" data-go="${i}"><b>${tag}</b>${what}<small>${i+1}${p.strokes.length?' ✎':''}</small></button>`}).join('');
   openPop($('bPages'),items+`<hr><button data-p="new" class="on">＋ New notes sheet</button>${kindOf(S.pages[pg])==='map'?'':`<button data-p="del" style="color:#ff8a80">Delete this sheet (${pg+1})</button>`}`,1,p=>{
     const on=p.querySelector('.sh.on');if(on)on.scrollIntoView({block:'center'});
     p.onclick=async e=>{const g=e.target.closest('[data-go]');if(g){goPage(+g.dataset.go);return}
       const b=e.target.closest('[data-p]');if(!b)return;closePop();if(b.dataset.p==='new')newPage();else if(b.dataset.p==='del')delSheet()}},'sheets')};
-async function delSheet(){const P=S.pages[pg],ph=photoOf(P);
+async function delSheet(){const P=S.pages[pg],ph=photoOf(P),al=P.kind==='album'?phList(P):[];
   if(S.pages.filter(q=>kindOf(q)!=='map').length<=1&&!ph){toast('A walk keeps at least one notes sheet');return}
-  if(!await sure(`Delete sheet ${pg+1}${ph?` (photo P${pad2(ph.n)})`:''}?`,ph?'The photo and everything drawn on it are removed from this iPad. This can’t be undone.':'Everything drawn on this sheet is removed. This can’t be undone.'))return;
-  if(ph){await delBlob(ph.orig);if(ph.markup)await delBlob(ph.markup);S.photos=S.photos.filter(f=>f!==ph)}
+  if(!await sure(`Delete sheet ${pg+1}${ph?` (photo P${pad2(ph.n)})`:al.length?` (photos ${albTag(P)})`:''}?`,ph||al.length?'The photo and everything drawn on it are removed from this iPad. This can’t be undone.':'Everything drawn on this sheet is removed. This can’t be undone.'))return;
+  for(const f of ph?[ph]:al){await delBlob(f.orig);if(f.markup)await delBlob(f.markup);S.photos=S.photos.filter(x=>x!==f)}
   S.pages.splice(pg,1);pg=Math.min(pg,S.pages.length-1);save();showPage();renderPhotos();counts()}
 const mapIdx=()=>S.pages.findIndex(q=>kindOf(q)==='map');
 const insertSheet=q=>{const m=mapIdx();const i=m<0?S.pages.length:m;S.pages.splice(i,0,q);return i};
 function ensureSheets(s){
   for(const p of s.pages)if(!p.kind)p.kind='note';
-  for(const ph of s.photos)if(!s.pages.some(p=>p.photo===ph.id)){const m=s.pages.findIndex(q=>q.kind==='map');const q={id:uid(),kind:'photo',photo:ph.id,t:ph.t,gps:ph.gps,strokes:[],text:ph.caption||'',h:screenH()};m<0?s.pages.push(q):s.pages.splice(m,0,q)}
+  for(const ph of s.photos)if(!s.pages.some(p=>p.photo===ph.id||(p.photos||[]).includes(ph.id))){const m=s.pages.findIndex(q=>q.kind==='map');const q={id:uid(),kind:'photo',photo:ph.id,t:ph.t,gps:ph.gps,strokes:[],text:ph.caption||'',h:screenH()};m<0?s.pages.push(q):s.pages.splice(m,0,q)}
   if(!s.pages.some(p=>p.kind==='map'))s.pages.push({id:uid(),kind:'map',t:Date.now(),strokes:[],text:'',h:screenH()});
 }
 $('bNotes').onclick=()=>{closePop();const n=$('notes');n.classList.toggle('hide');$('bNotes').classList.toggle('on',!n.classList.contains('hide'));if(!n.classList.contains('hide'))$('typed').focus()};
@@ -654,10 +674,10 @@ $('live').addEventListener('pointerdown',()=>{if(!popOpen()&&!pvOn()){fold('stri
 fold('strip',true);fold('cstrip',true);
 const setZoom=z=>{const sc=$('padScroll');const cx=(sc.scrollLeft+sc.clientWidth/2)/Math.max(1,sc.scrollWidth),cy=(sc.scrollTop+sc.clientHeight/2)/Math.max(1,sc.scrollHeight);zoom=Math.min(4,Math.max(1,z));sizePage();sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2;sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2};
 const newPage=()=>{pg=insertSheet({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});showPage();save();toast(`Sheet ${pg+1}`,900)};
-function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':'S'+(pg+1);$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
+function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='album'?albTag(P):k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':'S'+(pg+1);$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
 $('typed').oninput=()=>{S.pages[pg].text=$('typed').value;save()};
 async function sheetCanvas(p,scale=2){
-  const ph=photoOf(p);if(ph)await waitImg(ph);
+  for(const ph of phList(p))await waitImg(ph);
   const c=document.createElement('canvas');c.width=PW*scale;c.height=(p.h||1294)*scale;const x=c.getContext('2d');x.scale(scale,scale);
   const keep=pg,kh=PH;pg=S.pages.indexOf(p);PH=p.h||1294;drawGrid(x);
   const ic=document.createElement('canvas');ic.width=c.width;ic.height=c.height;const y=ic.getContext('2d');y.scale(scale,scale);
@@ -791,8 +811,9 @@ $('bShot').onclick=async()=>{
     /* v3.10: from the full-screen camera, the shot shrinks down onto its new photo sheet */
     let im=null;if(full){im=document.createElement('img');im.id='fly';im.src=URL.createObjectURL(b);document.body.appendChild(im);showPv(false)}
     await addPhoto(b,w,h,'camera');
-    if(im){const r=$('page').getBoundingClientRect(),s=Math.min(r.width/innerWidth,r.height/innerHeight)*.55;
-      requestAnimationFrame(()=>{im.style.transform=`translate(${r.left+r.width/2-innerWidth/2}px,${r.top+r.height/2-innerHeight/2}px) scale(${s})`;im.style.opacity='0'});
+    if(im){const r=$('page').getBoundingClientRect(),P=S.pages[pg],ph=S.photos[S.photos.length-1],q=ph?photoRect(P,ph):{x:PW/4,y:PH/4,w:PW/2,h:PH/2},   /* v3.11: fly into its album slot */
+        cx=r.left+(q.x+q.w/2)/PW*r.width,cy=r.top+(q.y+q.h/2)/PH*r.height,s=q.w/PW*r.width/innerWidth;
+      requestAnimationFrame(()=>{im.style.transform=`translate(${cx-innerWidth/2}px,${cy-innerHeight/2}px) scale(${s})`;im.style.opacity='0'});
       setTimeout(()=>{URL.revokeObjectURL(im.src);im.remove()},560)}
   },'image/jpeg',.9);
 };
@@ -808,9 +829,10 @@ async function addPhoto(blob,w,h,src){
   await putBlob(k,blob);
   const o=recObj,t=Date.now(),g=gpsNow(),hd=src==='camera'?head:null;S.photos.push({id,n,t,gps:g,head:hd,w,h,src,orig:k,caption:'',rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,fromSheet:pg+1});
   S.transcript.push({t,kind:'photo',photo:n,rec:o?o.n:null,rel:o?Math.round((t-o.start)/1000):null,gps:g,text:`PHOTO P${pad2(n)}${hd!=null?` · facing ${card(hd)} (${hd}°)`:''}${g?` · ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)} ±${g.acc} m`:''}`});renderLive();
-  const at=insertSheet({id:uid(),kind:'photo',photo:id,t,gps:g,strokes:[],text:'',h:screenH()});
-  pg=at;   // go straight to the new photo sheet so it can be marked up
-  save();counts();showPage();adjStart();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · sheet ${at+1} · pinch to size it, Pencil to mark up`,2200);return at;
+  // the photo album: fill the newest album sheet with room (6 per sheet), else start a new one before the map
+  let at=-1;for(let i=S.pages.length-1;i>=0;i--){const q=S.pages[i];if(q.kind==='album'&&(q.photos||[]).length<ALB){at=i;break}if(q.kind==='album')break}
+  if(at>=0)S.pages[at].photos.push(id);else at=insertSheet({id:uid(),kind:'album',photos:[id],places:{},t,gps:g,strokes:[],text:'',h:screenH()});
+  pg=at;save();counts();showPage();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · photo sheet ${at+1} · double-tap a photo to move or size it`,2200);return at;
 }
 const thumbs=new Map();
 async function thumb(p){const k=p.orig;const key=k+':'+(p.mv||0);if(thumbs.has(key))return thumbs.get(key);const b=await getBlob(k);const u=b?URL.createObjectURL(b):'';thumbs.set(key,u);return u}
@@ -828,7 +850,7 @@ const stamp=x=>`${clock(x.t)}${x.rec?` · R${pad2(x.rec)} +${mmss(x.rel)}`:''}`;
 function renderTx(){const p=$('pTx');p.innerHTML=S.transcript.length?S.transcript.map((x,i)=>`<div class="row tl${x.flag?' flag':''}${x.kind==='photo'?' ph':''}" data-i="${i}"><small>${stamp(x)}</small>${esc(x.text)}</div>`).join(''):'<div class="empty">Tap the mic on the capture strip to start the live transcript. Tap any line to flag it for follow-up.</div>';p.scrollTop=p.scrollHeight}
 $('pTx').onclick=e=>{const l=e.target.closest('.tl');if(!l)return;const x=S.transcript[+l.dataset.i];if(!x)return;x.flag=!x.flag;save();renderTx();renderLive()};
 function renderMarks(){const p=$('pMarks');
-  p.innerHTML=(S.photos.length?S.photos.map(x=>{const si=S.pages.findIndex(q=>q.photo===x.id);return `<div class="row tl" data-s="${si}"><small>${clock(x.t)} · sheet ${si+1}</small><b>P${pad2(x.n)}</b>${x.head!=null?` · facing ${card(x.head)} (${x.head}°)`:''}${x.gps?` · ${x.gps.lat.toFixed(5)}, ${x.gps.lon.toFixed(5)} ±${x.gps.acc} m`:' · no GPS fix'}</div>`}).join(''):'<div class="empty">No photos yet. Each photo is pinned here and on the walk map with its time, GPS and facing.</div>')
+  p.innerHTML=(S.photos.length?S.photos.map(x=>{const si=sheetOfPhoto(x.id);return `<div class="row tl" data-s="${si}"><small>${clock(x.t)} · sheet ${si+1}</small><b>P${pad2(x.n)}</b>${x.head!=null?` · facing ${card(x.head)} (${x.head}°)`:''}${x.gps?` · ${x.gps.lat.toFixed(5)}, ${x.gps.lon.toFixed(5)} ±${x.gps.acc} m`:' · no GPS fix'}</div>`}).join(''):'<div class="empty">No photos yet. Each photo is pinned here and on the walk map with its time, GPS and facing.</div>')
   +`<div class="empty">GPS track: ${S.track.length} points. Indoors GPS is usually good to 5–30 m: enough for the building and area, not the pipe. Facing comes from the iPad compass (general direction).</div>`}
 $('pMarks').onclick=e=>{const l=e.target.closest('[data-s]');if(!l)return;closeDrawer();goPage(+l.dataset.s)};
 function counts(){if(!S)return;const secs=S.recordings.reduce((a,r)=>a+((r.end||Date.now())-r.start)/1000,0);$('cntTxt').textContent=`${S.pages.length} pg · ${S.photos.length} photos · ${S.recordings.length} rec ${mmss(secs)} · ${S.marks.length} marks`}
@@ -954,7 +976,7 @@ async function makePdf(canvases){
   add(`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${x0}\n%%EOF\n`);
   return new Blob(parts,{type:'application/pdf'});
 }
-const sheetLabel=(p,i)=>{const ph=photoOf(p),k=kindOf(p);return `Sheet ${i+1}: ${k==='photo'&&ph?`photo P${pad2(ph.n)}`:k==='map'?'walk map':'notes'}`};
+const sheetLabel=(p,i)=>{const ph=photoOf(p),k=kindOf(p);return `Sheet ${i+1}: ${k==='album'?`photos ${albTag(p)}`:k==='photo'&&ph?`photo P${pad2(ph.n)}`:k==='map'?'walk map':'notes'}`};
 const gstr=g=>g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} (±${g.acc} m)`:'no fix';
 function summaryMd(){
   const L=[];const d=new Date(S.created);const dur=S.recordings.reduce((a,r)=>a+((r.end||r.start)-r.start)/1000,0);
@@ -975,7 +997,7 @@ function summaryMd(){
 `- session.json: the raw data`,'');
   L.push('## Timeline (everything in the order it happened)');
   const ev=[...S.pages.map((p,i)=>({p,i})).filter(({p})=>kindOf(p)==='note').map(({p,i})=>({t:p.t,s:`NOTES SHEET ${i+1} started${p.text?` – typed: ${p.text.replace(/\s+/g,' ').trim()}`:''}`,g:p.gps})),
-    ...S.photos.map(p=>{const si=S.pages.findIndex(q=>q.photo===p.id),q=S.pages[si];return {t:p.t,s:`PHOTO P${pad2(p.n)} – sheet ${si+1} of the PDF${p.head!=null?`, facing ${card(p.head)} (${p.head}°)`:''}${q&&q.strokes.length?' (marked up)':''}${q&&q.text?` – "${q.text.replace(/\s+/g,' ').trim()}"`:''}`,g:p.gps,r:p}}),
+    ...S.photos.map(p=>{const si=sheetOfPhoto(p.id),q=S.pages[si];return {t:p.t,s:`PHOTO P${pad2(p.n)} – sheet ${si+1} of the PDF${p.head!=null?`, facing ${card(p.head)} (${p.head}°)`:''}${q&&q.strokes.length?' (marked up)':''}${q&&q.text?` – "${q.text.replace(/\s+/g,' ').trim()}"`:''}`,g:p.gps,r:p}}),
     ...S.marks.map(m=>({t:m.t,s:`MARK – ${m.label} (on sheet ${m.page||1})`,g:m.gps,r:m})),
     ...S.recordings.map(r=>({t:r.start,s:`RECORDING R${pad2(r.n)} start (${mmss(((r.end||r.start)-r.start)/1000)})`,g:r.gps})),
     ...S.transcript.filter(x=>x.kind!=='photo').map(x=>({t:x.t,s:`${x.flag?'⚑ FOLLOW UP – ':''}SAID: ${x.text}`,r:x}))].sort((a,b)=>a.t-b.t);
@@ -1024,7 +1046,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.10';
+const APP_VERSION='3.11';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
