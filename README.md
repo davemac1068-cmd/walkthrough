@@ -38,6 +38,9 @@
 - 1.9: 45° diamond grid; every photo is its own sheet (P01, P02…) marked up with the same pen; ◀ ▶ on the strip step through all sheets; walk map sheet (GPS path, numbered photo pins, mark flags, north arrow, scale bar); every sheet numbered; export = one 'Walk sheets.pdf' plus original photos, transcript and briefing. The separate photo-markup screen is gone.
 - 1.8: no start page (opens straight onto the notepad, walks named by date/time); the export is a Claude briefing (`START HERE - briefing for Claude.md` plus full transcript); ☰ lists saved walks with ＋ New walk.
 
+- 3.14: photo cards on the walk map (small marked-up pictures tied to their pins, tap to open, "Photos" switch, also in the export PDF); rename walks in the saved-walks list (name shows on every sheet and in the export file name). Ink drawn while a save is running is no longer missed.
+- 3.12–3.13: each sheet's ink is saved on its own, every 5 minutes and at natural breaks, so writing doesn't stutter; small "Saved" chip.
+
 ## Release rule
 Make and test changes, publish them to the Claude preview, commit locally — and push to `main` (a paid Netlify deploy) only when Dave says "okay, send it". Non-app commits get `[skip ci]`.
 

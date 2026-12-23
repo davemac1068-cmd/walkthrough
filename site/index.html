@@ -82,6 +82,8 @@ body.camfull #toast{bottom:calc(118px + env(safe-area-inset-bottom))}
 #tx.small{max-height:118px}
 #txHead{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;font-size:12px;color:var(--mut);border-bottom:1px solid #2c363e}
 #cleanBox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:4px 0 12px;text-align:left}#cleanBox p{margin:4px 0 8px;font-size:12.5px;color:var(--mut)}#cleanBox #cleanMsg{color:var(--ink);margin:8px 0 0;min-height:1em}#cleanState{float:right;font-size:12px;color:#8fb3a8}
+#savedChip{position:fixed;top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-6px);z-index:20;padding:5px 12px;border-radius:14px;background:#2f6b3ef0;color:#fff;font:600 13px -apple-system,system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#savedChip.on{opacity:1;transform:translateX(-50%) translateY(0)}
 #txHead b{color:#8fb3a8;font-weight:700}
 #txHead .sp{flex:1}
 #txHead button{min-height:28px;min-width:30px;padding:0 8px;font-size:12px}
@@ -127,6 +129,8 @@ body.camfull #toast{bottom:calc(118px + env(safe-area-inset-bottom))}
 .sess{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .sess div{flex:1}
 .sess small{color:var(--mut);display:block}
+.sess div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:560px){.sess{flex-wrap:wrap}.sess div{flex:1 0 100%}.sess button{flex:1}}
 #mk{grid-template-rows:auto 1fr auto}
 .tools{display:flex;gap:6px;padding:6px 8px;flex-wrap:wrap;align-items:center;background:#20282e}
 .tools .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;padding:0;min-width:30px;min-height:30px}
@@ -249,7 +253,7 @@ let dlgDone=null;
 function dlg(title,{text='',input=null,ok='OK',danger=false}={}){
   return new Promise(res=>{$('dlgT').textContent=title;$('dlgP').textContent=text;$('dlgP').classList.toggle('hide',!text);
     const inp=$('dlgIn');inp.classList.toggle('hide',input===null);inp.value=input||'';$('dlgOk').textContent=ok;$('dlgOk').style.background=danger?'var(--red)':'';$('dlgOk').style.borderColor=danger?'var(--red)':'';
-    $('dlg').classList.remove('hide');dlgDone=v=>{$('dlg').classList.add('hide');dlgDone=null;res(v)};if(input!==null)setTimeout(()=>inp.focus(),50)})}
+    $('dlg').classList.remove('hide');dlgDone=v=>{$('dlg').classList.add('hide');dlgDone=null;res(v)};if(input!==null)setTimeout(()=>{inp.focus();inp.select()},50)})}
 const ask=(title,def='',text='')=>dlg(title,{input:def,text});
 const sure=(title,text,ok='Delete')=>dlg(title,{text,ok,danger:true});
 $('dlgForm').onsubmit=e=>{e.preventDefault();dlgDone&&dlgDone($('dlgIn').classList.contains('hide')?true:$('dlgIn').value)};
@@ -272,13 +276,26 @@ let S=null,saveT=0;
    pen for a moment right after each lift (and on every GPS fix). Now it waits for a pause in the drawing (1.2 s), is never
    put off more than 20 s while idle, and is forced when the app goes to the background. */
 let saveDirtyAt=0,lastInk=0;
-/* v3.9: Dave writes in block letters (the pen lifts every second), so a 1.2 s pause still saved mid-word. Now a save
-   waits for 5 s with no writing at all. */
-const SAVE_IDLE=5000;
+/* v3.12 saving, built for writing without a stutter:
+   - each sheet's ink is stored on its own, and only sheets that changed are written, so a save is small;
+   - the walk itself (sheet list, photos, transcript, GPS) is written beside it without the ink;
+   - while Dave writes, it saves every 5 minutes (never mid-stroke); it also saves at once at natural breaks:
+     changing sheets, a photo, export, the walks list, or the app going to the background. */
+const SAVE_EVERY=300000,inkDirty=new Set();let savedInk=new Set();
+const inkKey=(sid,pid)=>`${sid}/ink/${pid}`;
+async function persist(s){
+  for(const q of s.pages){if(!inkDirty.has(q.id)&&savedInk.has(q.id))continue;inkDirty.delete(q.id);   /* v3.14: cleared before the write, so a stroke drawn while it is saving still counts as unsaved */
+    try{await putBlob(inkKey(s.id,q.id),q.strokes||[]);savedInk.add(q.id)}catch(e){inkDirty.add(q.id);throw e}}
+  await putSess({...s,pages:s.pages.map(q=>{const {strokes,...r}=q;return {...r,ink:1}})})}
+async function hydrate(s){for(const q of s.pages){if(!q.strokes){q.strokes=(q.ink&&await getBlob(inkKey(s.id,q.id)))||[]}}
+  savedInk=new Set(s.pages.filter(q=>q.ink).map(q=>q.id));inkDirty.clear()}
 const flushSave=force=>{clearTimeout(saveT);saveT=0;if(!S||!saveDirtyAt)return;
-  if(!force&&(cur||Date.now()-lastInk<SAVE_IDLE)){saveT=setTimeout(flushSave,Math.max(250,SAVE_IDLE-(Date.now()-lastInk)));return}
-  saveDirtyAt=0;putSess(S).catch(e=>toast('Save failed: '+e.message))};
-const save=()=>{if(!saveDirtyAt)saveDirtyAt=Date.now();if(saveT)return;saveT=setTimeout(flushSave,SAVE_IDLE)};   /* a save already waiting is not pushed back (the recorder calls save() every 4 s) */
+  if(!force&&(cur||Date.now()-lastInk<1500)){saveT=setTimeout(flushSave,1500);return}
+  saveDirtyAt=0;const n=new Set(inkDirty).size;persist(S).then(()=>savedChip(n)).catch(e=>toast('Save failed: '+e.message))};
+/* v3.13: a small "Saved" chip each time the walk is saved (top centre, fades by itself, never in the way) */
+function savedChip(n){const c=$('savedChip');if(!c)return;c.textContent=`✓ Saved${n>1?` · ${n} sheets`:''} · ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;c.classList.add('on');clearTimeout(savedChip.t);savedChip.t=setTimeout(()=>c.classList.remove('on'),1800)}
+const save=()=>{if(!saveDirtyAt)saveDirtyAt=Date.now();if(S&&S.pages[pg])inkDirty.add(S.pages[pg].id);if(saveT)return;saveT=setTimeout(flushSave,SAVE_EVERY)};
+const saveNow=()=>{if(saveDirtyAt)flushSave(false)};   /* a natural break: save now (waits only if the pen is still down) */
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave(true)});
 addEventListener('pagehide',()=>flushSave(true));
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('mwp-sw-'+k);localStorage.setItem('mwp-sw-'+k,v)}catch(e){return null}};
@@ -381,7 +398,7 @@ function drawFrame(x,P){
   // ---- top left: Midwest Process logo · walk · sheet · sheet tag ----
   const lh=24,lw=lh*LOGO.naturalWidth/Math.max(1,LOGO.naturalHeight),y=14;
   const F1='600 13px -apple-system,system-ui,sans-serif',F2='12px -apple-system,system-ui,sans-serif',FT='800 12px -apple-system,system-ui,sans-serif';
-  const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:walkName(S);
+  const t1=S.project||S.job?`${S.project||''}${S.job?'  ·  '+S.job:''}`:(n=>n.length>44?n.slice(0,43)+'…':n)(walkName(S));
   const t2=`${k==='album'?'Photos':k==='photo'?'Photo':k==='map'?'Walk map · punch list':'Sketch'}  ·  ${P?new Date(P.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}`;
   x.font=F1;const w1=x.measureText(t1).width;x.font=F2;const w2=x.measureText(t2).width;
   x.fillStyle='#f7f9f8ee';x.fillRect(8,y-5,lw+w1+w2+64,lh+10);
@@ -434,9 +451,60 @@ function adjDraw(){clr(live,lx);if(!adj)return;const P=S.pages[pg],ph=adjPh;if(!
   const hx=Math.max(8,Math.min(r.x,PW-tw-70)),hy=r.y-36<52?Math.min(PH-60,r.y+r.h+22):r.y-36;lx.fillStyle='#1b2228e0';lx.fillRect(hx,hy,tw+16,22);lx.fillStyle='#fff';lx.fillText(t,hx+8,hy+15);lx.restore()}
 function adjStart(ph0){const P=S.pages[pg],ph=ph0||phList(P).slice(-1)[0];if(!ph)return;adjPh=ph;const r=photoRect(P,ph);setPl(P,ph,{x:r.x,y:r.y,w:r.w});adj={};adjDraw()}
 function adjEnd(){adj=null;adjPh=null;adjT.clear();clr(live,lx);save()}
-let MAPHITS=[];   // photo pins on the map sheet, for tap-to-open
+let MAPHITS=[];   // photo pins (and their picture cards) on the map sheet, for tap-to-open
+/* v3.14 PHOTO CARDS on the walk map: each photo pin gets a small picture of its photo, marked up as on its sheet, tied to the pin by a line.
+   - pictures are kept as small copies (never the full photos), loaded one at a time, so a walk with many photos stays light on the iPad;
+   - a card is placed in the clearest spot near its pin: never over another card or pin, off the walk path where it can;
+   - more photos = smaller cards; a photo with no clear spot keeps its pin only;
+   - tap a card or its pin to open the photo; the "Photos" switch on the map hides or shows the cards (remembered). */
+const MAPT=new Map();let cardsOn=pref('cards')!=='0',CARDSW=null,thumbQ=Promise.resolve();const cardAt=new Map();
+function loadThumb(ph){const c=MAPT.get(ph.id);if(c)return c.p;const o={base:null,key:'',cv:null};MAPT.set(ph.id,o);
+  o.p=thumbQ=thumbQ.then(async()=>{try{const b=await getBlob(ph.orig);if(!b)return;const im=new Image(),u=URL.createObjectURL(b);
+    await new Promise(r=>{im.onload=im.onerror=r;im.src=u});if(im.naturalWidth){const k=Math.min(1,360/Math.max(im.naturalWidth,im.naturalHeight)),v=document.createElement('canvas');
+      v.width=Math.round(im.naturalWidth*k);v.height=Math.round(im.naturalHeight*k);v.getContext('2d').drawImage(im,0,0,v.width,v.height);o.base=v}
+    URL.revokeObjectURL(u);im.src='';clearTimeout(loadThumb.t);loadThumb.t=setTimeout(()=>{if(S&&kindOf(S.pages[pg])==='map')drawGrid(gx)},60)}catch(e){}});return o.p}
+const mapThumbs=()=>Promise.all(S.photos.filter(p=>p.gps).map(loadThumb));
+/* the small copy with the ink from its photo sheet on top */
+function thumbOf(ph){const o=MAPT.get(ph.id);if(!o){loadThumb(ph);return null}if(!o.base)return null;
+  const i=sheetOfPhoto(ph.id),P=S.pages[i];if(!P||!P.strokes||!P.strokes.length){o.cv=null;o.key='';return o.base}
+  const keep=PH;PH=P.h||PH;const r=photoRect(P,ph);PH=keep;const key=[P.strokes.length,r.x|0,r.y|0,r.w|0].join();if(o.cv&&o.key===key)return o.cv;
+  const w=o.base.width,hh=o.base.height,k=w/r.w,v=document.createElement('canvas'),nk=document.createElement('canvas');v.width=nk.width=w;v.height=nk.height=hh;
+  const y=nk.getContext('2d');y.setTransform(k,0,0,k,-r.x*k,-r.y*k);for(const s of P.strokes)strokeOn(y,s);
+  const z=v.getContext('2d');z.drawImage(o.base,0,0);z.drawImage(nk,0,0);o.cv=v;o.key=key;return v}
+const boxHit=(a,b,g=0)=>a.x<b.x+b.w+g&&a.x+a.w+g>b.x&&a.y<b.y+b.h+g&&a.y+a.h+g>b.y;
+function segBox(p,q,b){let t0=0,t1=1;const dx=q[0]-p[0],dy=q[1]-p[1];for(const [d,n,f] of [[dx,b.x-p[0],b.x+b.w-p[0]],[dy,b.y-p[1],b.y+b.h-p[1]]]){
+  if(Math.abs(d)<1e-6){if(n>0||f<0)return false;continue}let a=n/d,c=f/d;if(a>c)[a,c]=[c,a];t0=Math.max(t0,a);t1=Math.min(t1,c);if(t0>t1)return false}return true}
+/* start with the largest size for this many photos and step down until every photo has a card (or the smallest size is reached) */
+function placeCards(pins,path,area,keepOut){const n=pins.length;let best=[];
+  for(let big=n<=3?168:n<=6?140:n<=10?116:n<=18?94:76;big>=64;big*=.88){const o=fitCards(pins,path,area,keepOut,big);if(o.length>best.length)best=o;if(best.length===n)break}
+  best.forEach(o=>cardAt.set(o.p.ph.id,o.id));return best}
+function fitCards(pins,path,area,keepOut,big){
+  const out=[],busy=keepOut.slice();
+  const pinBoxes=pins.map(p=>({x:p.a-14,y:p.b-14,w:28,h:28})),labels=pins.map(p=>({x:p.a+14,y:p.b-19,w:50,h:14}));
+  for(const p of pins){const ar=(p.ph.h||3)/(p.ph.w||4),w=ar>.8?big*.75/ar:big,hh=w*ar,last=cardAt.get(p.ph.id);let best=null;
+    for(let ring=0;ring<3;ring++)for(let k=0;k<16;k++){const t=k*Math.PI/8,g=[22,52,95][ring],ux=Math.cos(t),uy=Math.sin(t),
+        d=Math.min(Math.abs(ux)>1e-6?(w/2)/Math.abs(ux):1e9,Math.abs(uy)>1e-6?(hh/2)/Math.abs(uy):1e9)+g,cx=p.a+ux*d,cy=p.b+uy*d,b={x:cx-w/2,y:cy-hh/2,w,h:hh};
+      if(b.x<area.x||b.y<area.y||b.x+w>area.x+area.w||b.y+hh>area.y+area.h)continue;
+      if(busy.some(q=>boxHit(b,q,8))||pinBoxes.some(q=>boxHit(b,q,3)))continue;
+      let cost=ring*3+(labels.some(q=>boxHit(b,q))?4:0);for(let i=1;i<path.length;i++)if(segBox(path[i-1],path[i],b))cost+=1.6;
+      for(const q of out){if(segBox([p.a,p.b],[cx,cy],q.b))cost+=8;if(segBox([q.p.a,q.p.b],[q.b.x+q.b.w/2,q.b.y+q.b.h/2],b))cost+=8}
+      if(p.ph.head!=null){const r=(p.ph.head-90)*Math.PI/180;if(boxHit(b,{x:p.a+30*Math.cos(r)-6,y:p.b+30*Math.sin(r)-6,w:12,h:12}))cost+=2.5}
+      for(const q of pinBoxes)if(q.x!==p.a-14&&segBox([p.a,p.b],[cx,cy],q))cost+=4;
+      if(last===ring*16+k)cost-=2.5;   /* stay put while the path grows */
+      if(!best||cost<best.cost)best={cost,b,id:ring*16+k}}
+    if(best){busy.push(best.b);out.push({p,b:best.b,id:best.id})}}
+  return out}
+function drawCards(x,cards){
+  x.save();x.strokeStyle='#1f4fbf';x.lineWidth=2;for(const {p,b} of cards){x.beginPath();x.moveTo(p.a,p.b);x.lineTo(b.x+b.w/2,b.y+b.h/2);x.stroke()}
+  for(const {p,b} of cards){const im=thumbOf(p.ph);x.save();x.shadowColor='#0004';x.shadowBlur=9;x.shadowOffsetY=2;x.fillStyle='#fff';rr(x,b.x-3,b.y-3,b.w+6,b.h+6,6);x.fill();x.restore();
+    if(im)x.drawImage(im,b.x,b.y,b.w,b.h);else{x.fillStyle='#d9e3d4';x.fillRect(b.x,b.y,b.w,b.h)}
+    x.strokeStyle='#1f4fbf';x.lineWidth=2;rr(x,b.x-3,b.y-3,b.w+6,b.h+6,6);x.stroke();
+    x.font='800 12px -apple-system,system-ui,sans-serif';const t=String(p.ph.n),tw=Math.max(20,x.measureText(t).width+12);x.fillStyle='#1f4fbf';rr(x,b.x-3,b.y-3,tw,19,5);x.fill();
+    x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(t,b.x-3+tw/2,b.y+7);x.textAlign='left';x.textBaseline='alphabetic'}
+  x.restore()}
+const len0=(sc,aw)=>{const want=aw/5/sc,mag=10**Math.floor(Math.log10(want));return ([1,2,5,10].map(k=>k*mag).filter(v=>v<=want*1.5).pop()||mag)*sc};
 function drawMap(x){
-  const live=x===gx;if(live)MAPHITS=[];
+  const live=x===gx;if(live){MAPHITS=[];CARDSW=null}
   const L=70,T=76,R=70,B=50,GAP=34,full=PW-L-R,aw=Math.round(full*2/3-GAP/2),ah=PH-T-B;
   drawPunch(x,L+aw+GAP,T,full-aw-GAP,ah,live);
   const pts=S.track.map(p=>({lat:p.lat,lon:p.lon}));
@@ -457,9 +525,13 @@ function drawMap(x){
     x.font='600 12px -apple-system,system-ui,sans-serif';x.fillStyle='#18803a';x.fillText('Start',sa+10,sb+4);x.fillStyle='#d02a20';x.fillText(pts.length>1?'Last fix':'',ea-22,eb+24)}
   for(const m of flags){const [a,b]=M(m.gps);x.strokeStyle='#e07b1a';x.fillStyle='#e07b1a';x.lineWidth=2;x.beginPath();x.moveTo(a,b);x.lineTo(a,b-22);x.stroke();x.beginPath();x.moveTo(a,b-22);x.lineTo(a+14,b-17);x.lineTo(a,b-12);x.fill();
     x.font='12px -apple-system,system-ui,sans-serif';x.fillStyle='#7a3d08';x.fillText(m.label,a+16,b-14)}
+  /* v3.14 picture cards, under the pins */
+  let cards=[];if(cardsOn&&pins.length)cards=placeCards(pins.map(ph=>{const [a,b]=M(ph.gps);return{ph,a,b}}),pts.map(M),{x:L-2,y:T+36,w:aw+4,h:ah-36+4},
+    [{x:L+aw-52,y:T+4,w:52,h:58},{x:L,y:T+ah-34,w:len0(sc,aw)+110,h:36},{x:L+aw-104,y:T+ah-28,w:108,h:34},...(pts.length?[M(pts[0]),M(pts[pts.length-1])].map(([a,b],i)=>i?{x:a-22,y:b+13,w:50,h:14}:{x:a-8,y:b-9,w:50,h:18}):[])]);
+  if(cards.length)drawCards(x,cards);
   for(const p of pins){const [a,b]=M(p.gps);
     if(p.head!=null){const r=(p.head-90)*Math.PI/180;x.save();x.translate(a,b);x.rotate(r);x.fillStyle='#1f4fbf55';x.beginPath();x.moveTo(0,0);x.arc(0,0,34,-.45,.45);x.closePath();x.fill();x.fillStyle='#1f4fbf';x.beginPath();x.moveTo(36,0);x.lineTo(26,-5);x.lineTo(26,5);x.fill();x.restore()}
-    if(live)MAPHITS.push({x:a,y:b,id:p.id});
+    if(live)MAPHITS.push({x:a,y:b,id:p.id,r:(cards.find(c=>c.p.ph===p)||{}).b});
     x.fillStyle='#fff';x.strokeStyle='#1f4fbf';x.lineWidth=2.5;x.beginPath();x.arc(a,b,12,0,7);x.fill();x.stroke();
     x.fillStyle='#1f4fbf';x.font='800 12px -apple-system,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(p.n),a,b+.5);x.textAlign='left';x.textBaseline='alphabetic';
     x.font='600 11px -apple-system,system-ui,sans-serif';x.fillText('P'+pad2(p.n)+(p.head!=null?' '+card(p.head):''),a+15,b-8)}
@@ -468,6 +540,8 @@ function drawMap(x){
   const want=aw/5/sc,mag=10**Math.floor(Math.log10(want)),nice=[1,2,5,10].map(k=>k*mag).filter(v=>v<=want*1.5).pop()||mag,len=nice*sc;
   const bx=L+10,by=T+ah-14;x.strokeStyle='#3e5a37';x.lineWidth=2;x.beginPath();x.moveTo(bx,by-6);x.lineTo(bx,by);x.lineTo(bx+len,by);x.lineTo(bx+len,by-6);x.stroke();
   x.font='12px -apple-system,system-ui,sans-serif';x.fillText(`${nice>=1?nice:nice.toFixed(1)} m  (${Math.round(nice*3.281)} ft)`,bx+len+8,by);
+  if(live&&pins.length){const bw=100,bx2=L+aw-bw,by2=T+ah-24;CARDSW={x:bx2,y:by2,w:bw,h:26};x.save();x.fillStyle=cardsOn?'#1f4fbf':'#fff';x.strokeStyle='#1f4fbf';x.lineWidth=1.5;rr(x,bx2,by2,bw,26,8);x.fill();x.stroke();
+    x.fillStyle=cardsOn?'#fff':'#1f4fbf';x.font='700 12px -apple-system,system-ui,sans-serif';x.textAlign='center';x.fillText(cardsOn?'Photos: on':'Photos: off',bx2+bw/2,by2+17);x.restore()}
   const acc=S.track.length?Math.round(S.track.reduce((a,p)=>a+(p.acc||0),0)/S.track.length):null;
   x.fillStyle='#5b7a52';x.fillText(`${S.track.length} GPS points${acc!==null?` · typical accuracy ±${acc} m`:''} · ${pins.length} photo pin${pins.length===1?'':'s'}${flags.length?` · ${flags.length} marks`:''}`,L,T+26);
   x.restore();
@@ -611,8 +685,10 @@ const endStroke=e=>{
   if(kindOf(S.pages[pg])==='map'&&PUNCHHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
     if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=PUNCHHITS.find(r=>a[0]>r.x&&a[0]<r.x+r.w&&a[1]>r.y&&a[1]<r.y+r.h);
       if(h){if(s.tool==='er')redrawInk();const t=S.transcript[h.i];t.done=!t.done;save();drawGrid(gx);toast(t.done?'Checked off':'Back on the list',800);return}}}
+  if(kindOf(S.pages[pg])==='map'&&CARDSW){const a=s.pts[0],b=s.pts[s.pts.length-1],c=CARDSW;
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12&&a[0]>c.x-6&&a[0]<c.x+c.w+6&&a[1]>c.y-8&&a[1]<c.y+c.h+8){if(s.tool==='er')redrawInk();cardsOn=!cardsOn;pref('cards',cardsOn?'1':'0');drawGrid(gx);return}}
   if(kindOf(S.pages[pg])==='map'&&MAPHITS.length){const a=s.pts[0],b=s.pts[s.pts.length-1];
-    if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=MAPHITS.find(m=>Math.hypot(m.x-a[0],m.y-a[1])<24||(a[0]>m.x+10&&a[0]<m.x+60&&Math.abs(a[1]-(m.y-8))<12));
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<8&&s.pts.length<12){const h=MAPHITS.find(m=>Math.hypot(m.x-a[0],m.y-a[1])<24||(a[0]>m.x+10&&a[0]<m.x+60&&Math.abs(a[1]-(m.y-8))<12))||MAPHITS.find(m=>m.r&&a[0]>m.r.x&&a[0]<m.r.x+m.r.w&&a[1]>m.r.y&&a[1]<m.r.y+m.r.h);
       if(h){if(s.tool==='er')redrawInk();const i=sheetOfPhoto(h.id);if(i>=0){goPage(i);const ph=S.photos.find(f=>f.id===h.id);toast(`Photo P${pad2(ph.n)}`,900)}return}}}if(s.tool!=='er')strokeOn(ix,s);S.pages[pg].strokes.push(s);save();
   {const a=s.pts[0],b=s.pts[s.pts.length-1];fTap=fing&&s.pts.length<8&&dt<260&&Math.hypot(b[0]-a[0],b[1]-a[1])<8?{t:Date.now(),x:e.clientX,y:e.clientY,s}:null}};
 live.addEventListener('pointerup',endStroke);live.addEventListener('pointercancel',endStroke);
@@ -636,7 +712,7 @@ function closePop(){$('pop').className='hide';popFor=null}
 $('bColor').onclick=()=>openPop($('bColor'),COLORS.map(c=>`<button class="sw${c===color?' on':''}" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join(''),3,p=>p.onclick=e=>{const b=e.target.closest('.sw');if(!b)return;color=b.dataset.c;$('colDot').style.background=color;if(tool!=='pen'&&tool!=='hi')setTool('pen');closePop()});
 $('bWidth').onclick=()=>openPop($('bWidth'),WIDTHS.map(([w,n,h])=>`<button data-w="${w}" class="${w===penW?'on':''}" style="min-width:110px;display:flex;gap:10px;align-items:center"><span class="wl" style="height:${h}px;margin:0"></span>${n}</button>`).join(''),1,p=>p.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;penW=+b.dataset.w;$('wDot').style.height=WIDTHS.find(x=>x[0]===penW)[2]+'px';closePop()});
 $('bZoom').onclick=()=>openPop($('bZoom'),`<button data-z="out" style="font-size:22px">−</button><button data-z="fit">${zoom===1?'Fit':Math.round(zoom*100)+'%'}</button><button data-z="in" style="font-size:22px">＋</button>`,3,p=>p.onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;setZoom(z==='in'?zoom*1.4:z==='out'?zoom/1.4:1);p.querySelector('[data-z=fit]').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%'});
-const goPage=i=>{if(!S)return;if(adj)adjEnd();const n=Math.max(0,Math.min(S.pages.length-1,i));if(n===pg&&i!==pg){toast(i<0?'First sheet':'Last sheet',700);return}pg=n;closePop();showPage()};
+const goPage=i=>{if(!S)return;if(adj)adjEnd();saveNow();const n=Math.max(0,Math.min(S.pages.length-1,i));if(n===pg&&i!==pg){toast(i<0?'First sheet':'Last sheet',700);return}pg=n;closePop();showPage()};
 $('bPrev').onclick=()=>goPage(pg-1);$('bNext').onclick=()=>goPage(pg+1);
 $('bPages').onclick=()=>{
   const items=S.pages.map((p,i)=>{const k=kindOf(p),ph=photoOf(p);
@@ -673,11 +749,12 @@ $('tabL').onclick=e=>{e.stopPropagation();fold('strip',false);armFold()};$('tabR
 $('live').addEventListener('pointerdown',()=>{if(!popOpen()&&!pvOn()){fold('strip',true);fold('cstrip',true)}},true);
 fold('strip',true);fold('cstrip',true);
 const setZoom=z=>{const sc=$('padScroll');const cx=(sc.scrollLeft+sc.clientWidth/2)/Math.max(1,sc.scrollWidth),cy=(sc.scrollTop+sc.clientHeight/2)/Math.max(1,sc.scrollHeight);zoom=Math.min(4,Math.max(1,z));sizePage();sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2;sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2};
-const newPage=()=>{pg=insertSheet({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});showPage();save();toast(`Sheet ${pg+1}`,900)};
+const newPage=()=>{saveNow();pg=insertSheet({id:uid(),kind:'note',t:Date.now(),gps:gpsNow(),strokes:[],text:'',h:screenH()});showPage();save();toast(`Sheet ${pg+1}`,900)};
 function showPage(){const P=S.pages[pg],ph=photoOf(P),k=kindOf(P);$('pgNum').textContent=k==='album'?albTag(P):k==='photo'&&ph?'P'+ph.n:k==='map'?'Map':'S'+(pg+1);$('pgOf').textContent=`${pg+1}/${S.pages.length}`;$('bPrev').disabled=pg===0;$('bNext').disabled=pg===S.pages.length-1;$('typed').value=P.text||'';$('notesT').textContent=k==='photo'&&ph?`Caption / notes · photo P${pad2(ph.n)}`:`Typed notes · sheet ${pg+1}`;zoom=1;sizePage();counts()}
 $('typed').oninput=()=>{S.pages[pg].text=$('typed').value;save()};
 async function sheetCanvas(p,scale=2){
   for(const ph of phList(p))await waitImg(ph);
+  if(kindOf(p)==='map'&&cardsOn)await mapThumbs();
   const c=document.createElement('canvas');c.width=PW*scale;c.height=(p.h||1294)*scale;const x=c.getContext('2d');x.scale(scale,scale);
   const keep=pg,kh=PH;pg=S.pages.indexOf(p);PH=p.h||1294;drawGrid(x);
   const ic=document.createElement('canvas');ic.width=c.width;ic.height=c.height;const y=ic.getContext('2d');y.scale(scale,scale);
@@ -832,7 +909,7 @@ async function addPhoto(blob,w,h,src){
   // the photo album: fill the newest album sheet with room (6 per sheet), else start a new one before the map
   let at=-1;for(let i=S.pages.length-1;i>=0;i--){const q=S.pages[i];if(q.kind==='album'&&(q.photos||[]).length<ALB){at=i;break}if(q.kind==='album')break}
   if(at>=0)S.pages[at].photos.push(id);else at=insertSheet({id:uid(),kind:'album',photos:[id],places:{},t,gps:g,strokes:[],text:'',h:screenH()});
-  pg=at;save();counts();showPage();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · photo sheet ${at+1} · double-tap a photo to move or size it`,2200);return at;
+  pg=at;save();saveNow();counts();showPage();toast(`Photo P${pad2(n)}${hd!=null?' · facing '+card(hd):''} · photo sheet ${at+1} · double-tap a photo to move or size it`,2200);return at;
 }
 const thumbs=new Map();
 async function thumb(p){const k=p.orig;const key=k+':'+(p.mv||0);if(thumbs.has(key))return thumbs.get(key);const b=await getBlob(k);const u=b?URL.createObjectURL(b):'';thumbs.set(key,u);return u}
@@ -909,19 +986,27 @@ const cleanTxt=()=>S.clean?S.clean.segs.map(x=>`[${clock(x.t)} R${pad2(x.rec)} +
 /* ---------- sessions ---------- */
 async function showHome(){
   if(rec)stopRec();closePop();closeDrawer();
-  if(S){clearTimeout(saveT);saveT=0;saveDirtyAt=0;try{await putSess(S)}catch(e){}}
+  if(S){clearTimeout(saveT);saveT=0;saveDirtyAt=0;try{await persist(S)}catch(e){}}
   const list=(await allSess()).sort((a,b)=>b.created-a.created);
-  $('sessList').innerHTML=list.length?list.map(s=>`<div class="sess"><div><b>${esc(walkName(s))}</b>${S&&s.id===S.id?' <small style="display:inline;color:#7fb0ff">· open now</small>':''}<small>${s.pages.length} pg · ${s.photos.length} photos · ${s.recordings.length} rec · ${s.marks.length} marks</small></div><button data-open="${esc(s.id)}" class="on">Open</button><button data-del="${esc(s.id)}">Delete</button></div>`).join(''):'<p>None yet.</p>';
+  $('sessList').innerHTML=list.length?list.map(s=>`<div class="sess"><div><b>${esc(walkName(s))}</b>${S&&s.id===S.id?' <small style="display:inline;color:#7fb0ff">· open now</small>':''}<small>${s.name?esc(walkDate(s))+' · ':''}${s.pages.length} pg · ${s.photos.length} photos · ${s.recordings.length} rec · ${s.marks.length} marks</small></div><button data-open="${esc(s.id)}" class="on">Open</button><button data-ren="${esc(s.id)}">Rename</button><button data-del="${esc(s.id)}">Delete</button></div>`).join(''):'<p>None yet.</p>';
   try{const e=await navigator.storage.estimate();$('storeInfo').textContent=`Storage on this iPad: ${(e.usage/1e6).toFixed(0)} MB used of ${(e.quota/1e9).toFixed(1)} GB available. Export, then delete old walks to free space.`}catch(e){}
   $('home').classList.remove('hide');
 }
 $('sessList').onclick=async e=>{
-  const o=e.target.dataset.open,d=e.target.dataset.del;
+  const o=e.target.dataset.open,d=e.target.dataset.del,n=e.target.dataset.ren;
+  if(n){const s=(await allSess()).find(x=>x.id===n);if(!s)return;
+    const v=await ask('Rename walk',s.name||'',`Started ${walkDate(s)}. Leave it blank to go back to the date.`);if(v===null)return;
+    const nm=v.replace(/\s+/g,' ').trim().slice(0,60);
+    try{if(S&&S.id===n){if(nm)S.name=nm;else delete S.name;await persist(S);$('dTitle').textContent=walkName(S);drawGrid(gx)}
+      else{if(nm)s.name=nm;else delete s.name;await putSess(s)}}catch(x){toast('Could not save the name: '+x.message,3000);return}
+    showHome();toast(nm?'Renamed':'Back to the date',900);return}
   if(o){const s=(await allSess()).find(x=>x.id===o);if(s)openSess(s)}
   if(d){const s=(await allSess()).find(x=>x.id===d);if(!s||!await sure(`Delete "${walkName(s)}"?`,'All its pages, photos and recordings are removed from this iPad. This can’t be undone.'))return;
-    const ks=[...s.photos.flatMap(p=>[p.orig,p.markup]),...s.recordings.flatMap(r=>r.chunks)].filter(Boolean);for(const k of ks)await delBlob(k);await delSess(d);if(S&&S.id===d)S=null;showHome()}
+    const ks=[...s.photos.flatMap(p=>[p.orig,p.markup]),...s.recordings.flatMap(r=>r.chunks),...s.pages.map(q=>inkKey(s.id,q.id))].filter(Boolean);for(const k of ks)await delBlob(k);await delSess(d);if(S&&S.id===d)S=null;showHome()}
 };
-const walkName=s=>'Walk · '+new Date(s.created).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+/* v3.14: a walk can be given a name in the list; with none it goes by its date and time */
+const walkDate=s=>new Date(s.created).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+const walkName=s=>s.name||'Walk · '+walkDate(s);
 function newWalk(){
   if(rec)stopRec();
   const s={id:uid(),created:Date.now(),pages:[],photos:[],recordings:[],transcript:[],marks:[],track:[],app:'Site Walk (Mynd Palace) '+APP_VERSION};
@@ -930,7 +1015,8 @@ function newWalk(){
 }
 $('bStart').onclick=newWalk;
 $('bHomeX').onclick=()=>{if(S)$('home').classList.add('hide');else newWalk()};
-function openSess(s){
+async function openSess(s){
+  try{await hydrate(s)}catch(e){for(const q of s.pages)if(!q.strokes)q.strokes=[]}
   ensureSheets(s);S=s;pg=Math.max(0,mapIdx()-1);$('dTitle').textContent=walkName(S);
   $('home').classList.add('hide');showPage();renderPhotos();if(curTab==='tx')renderTx();if(curTab==='marks')renderMarks();renderLive();startGps();
   /* v3.9: the mic starts by itself when a walk opens (iPad asks permission; if it refuses until a touch, the first touch starts it) */
@@ -1017,8 +1103,8 @@ function geojson(){
   for(const m of S.marks)if(m.gps)f.push({type:'Feature',properties:{kind:'mark',label:m.label,acc_m:m.gps.acc,time:new Date(m.t).toISOString()},geometry:{type:'Point',coordinates:[m.gps.lon,m.gps.lat]}});
   return JSON.stringify({type:'FeatureCollection',features:f},null,1);
 }
-const fname=()=>{const d=new Date(S.created);return `Site Walk ${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}${pad2(d.getMinutes())}`};
-async function doExport(full){
+const fname=()=>{const d=new Date(S.created),nm=(S.name||'').replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim();return `Site Walk ${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}${pad2(d.getMinutes())}${nm?' - '+nm:''}`};
+async function doExport(full){saveNow();
   const msg=$('expMsg');msg.textContent='Building…';
   try{
     if(rec){stopRec();await new Promise(r=>setTimeout(r,900))}
@@ -1046,7 +1132,7 @@ $('bExpLite').onclick=()=>doExport(false);
 $('bExpFull').onclick=()=>doExport(true);
 
 /* ---------- offline: save the app onto the iPad the first time it opens ---------- */
-const APP_VERSION='3.11';
+const APP_VERSION='3.14';
 if('serviceWorker' in navigator&&!FRAMED&&location.protocol==='https:'||location.hostname==='localhost'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(r=>{
     if(!navigator.serviceWorker.controller&&!pref('offline-ok'))navigator.serviceWorker.ready.then(()=>{pref('offline-ok','1');toast('Saved to this iPad: Site Walk now works with no signal.',3500)});
@@ -1062,5 +1148,6 @@ const ro=new ResizeObserver(()=>S&&sizePage());ro.observe($('padScroll'));
 (async()=>{try{const last=pref('last');const s=last&&(await allSess()).find(x=>x.id===last);if(s){openSess(s);return}}catch(e){}newWalk()})();
 }
 </script>
+<div id="savedChip" aria-live="polite"></div>
 </body>
 </html>
